@@ -2,6 +2,18 @@
 
 Ethan 的开发者博客，用 Markdown 写文章和短笔记，提交到 `main` 后由 GitHub Actions 自动发布到 GitHub Pages。[阅读博客](https://ethanyu-dev.github.io/)
 
+## 从本地发布
+
+在仓库的 `content/posts/` 中新建 Markdown 文件，使用下面的文章模板。配图放在 `public/images/`。写完后，在仓库根目录提交并推送。例如，发布 `my-first-post.md`：
+
+```sh
+git add content/posts/my-first-post.md
+git commit -m "发布新文章"
+git push
+```
+
+文章引用了新图片时，也把图片加入这次提交。推送到 `main` 后会自动构建和发布。
+
 ## 在 GitHub 上发布文章
 
 1. 登录 GitHub，打开[新建文章](https://github.com/ethanyu-dev/ethanyu-dev.github.io/new/main/content/posts)或[新建短笔记](https://github.com/ethanyu-dev/ethanyu-dev.github.io/new/main/content/notes)。
@@ -61,6 +73,6 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory out
 
 ## 部署与主题
 
-仓库的 **Settings → Pages → Source** 使用 **GitHub Actions**。工作流会安装锁定的依赖、运行 Next.js 静态构建，并将 `out/` 发布到 Pages。工作流从 Pages 配置读取 `SITE_URL`，供 RSS、站点地图和分享链接使用。手动构建时，也可以通过 `.env.local` 指定站点地址，格式见 `.env.example`。
+仓库的 **Settings → Pages → Source** 使用 **GitHub Actions**。工作流会安装锁定的依赖、运行 Next.js 静态构建，并将 `out/` 发布到 Pages。工作流从 Pages 配置读取 `SITE_URL`，供 RSS、站点地图和分享链接使用。本地构建时，可在 `.env.local` 中设置 `SITE_URL=https://ethanyu-dev.github.io`。
 
 站点名称和简介在 `src/lib/site.ts`，布局和配色在 `src/app/globals.css`，导航、正文排版和深浅色切换组件在 `src/components/`。阅读器可订阅[博客 RSS](https://ethanyu-dev.github.io/feed.xml)。
