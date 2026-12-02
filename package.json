@@ -1,34 +1,38 @@
 {
-  "name": "ethankit-blog",
-  "version": "0.1.0",
+  "name": "ethan-log",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
-    "build": "next build",
-    "postbuild": "node scripts/finish-export.mjs",
-    "typecheck": "tsc --noEmit"
+    "dev": "vite --host 127.0.0.1",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "^1.2.3",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "gray-matter": "^4.0.3",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
     "lucide-react": "^0.468.0",
-    "next": "16.4.3",
+    "mdast-util-to-string": "^4.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.3.0"
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.2.0",
+    "@types/hast": "^3.0.4",
+    "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^5.9.3"
+    "@vitejs/plugin-react": "^5.1.0",
+    "gray-matter": "^4.0.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0"
   },
   "engines": {
-    "node": "24.x"
+    "node": ">=22.12.0"
   }
 }

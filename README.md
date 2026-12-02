@@ -1,26 +1,21 @@
 # Ethan / log
 
-Ethan 的开发者博客，用 Markdown 写文章和短笔记，提交到 `main` 后由 GitHub Actions 自动发布到 GitHub Pages。[阅读博客](https://ethanyu-dev.github.io/)
+Ethan 的开发者博客。页面使用 React、TypeScript、Vite 与 [UI SDK](https://ui-sdk.dev/) 构建，文章和短笔记使用 Markdown 编写。
 
-## 从本地发布
+## 本地开发
 
-在仓库的 `content/posts/` 中新建 Markdown 文件，使用下面的文章模板。配图放在 `public/images/`。写完后，在仓库根目录提交并推送。例如，发布 `my-first-post.md`：
+建议使用 Node.js 24。首次运行时在项目根目录执行以下命令。
 
 ```sh
-git add content/posts/my-first-post.md
-git commit -m "发布新文章"
-git push
+npm ci
+npm run dev
 ```
 
-文章引用了新图片时，也把图片加入这次提交。推送到 `main` 后会自动构建和发布。
+打开终端显示的本地地址。修改 Markdown 或前端组件后会自动刷新。使用 `PREVIEW_DRAFTS=true npm run dev` 可以在本地预览草稿。
 
-## 在 GitHub 上发布文章
+## 发布内容
 
-1. 登录 GitHub，打开[新建文章](https://github.com/ethanyu-dev/ethanyu-dev.github.io/new/main/content/posts)或[新建短笔记](https://github.com/ethanyu-dev/ethanyu-dev.github.io/new/main/content/notes)。
-2. 填写文件名，例如 `my-first-post.md`。使用小写英文字母、数字和单个连字符。文件名决定固定网址，标题可以随时修改。
-3. 把下面的模板粘贴进编辑器，替换标题、摘要、日期、标签、分类和正文。保留日期前后的引号。没有标签时可以写 `tags: []`。
-4. 点击 **Commit changes…**，提交到 `main`。如果选择先开 Pull Request，合并到 `main` 后才会发布。[查看部署进度](https://github.com/ethanyu-dev/ethanyu-dev.github.io/actions)
-5. 部署成功后，到博客首页查看新文章。短笔记会显示在“短笔记”页。归档、标签、RSS 和站点地图都会同步更新。
+将长文章保存到 `content/posts/`，短笔记保存到 `content/notes/`。文件名由小写英文字母、数字和连字符组成。例如 `my-first-post.md` 的地址为 `/posts/my-first-post/`。既有文章的文件名应保留，以便旧链接继续使用。
 
 ```markdown
 ---
@@ -35,44 +30,28 @@ category: "实践"
 
 ## 实验过程
 
-在这里记录步骤、结果和体会。
+记录步骤、结果和结论。
 ```
 
-这篇示例若保存在 `content/posts/my-first-post.md`，文章地址就是 `/posts/my-first-post/`。文章列表按日期倒序排列。正文从段落或二级标题开始，页面会显示标题，并用二级标题生成目录。支持 Markdown 表格、任务列表、代码高亮与代码复制。
-
-## 插图和草稿
-
-图片放在 `public/images/`。例如，上传 `public/images/my-first-post/chart.png` 后，正文中就可以这样引用。
+日期需要保留引号。添加 `draft: true` 可以将文章标为草稿，生产构建总会过滤草稿。配图放在 `public/images/`，下载文件放在 `public/experiments/`，正文使用以 `/` 开头的地址引用。下面是一条配图示例。
 
 ```markdown
 ![不同方案耗时的比较图](/images/my-first-post/chart.png)
 ```
 
-要保留草稿，在文件顶部的两行 `---` 之间加入 `draft: true`。准备好发布时移除该行或改成 `draft: false`，再提交。草稿会从网站和 RSS 中隐藏，但已提交到公开仓库的 Markdown 源文件仍然公开。把日期写成未来日期也会立即发布。
+归档、标签、RSS 与站点地图会随内容自动更新。
 
-## 本地预览
-
-安装 Node.js 24.x，在仓库根目录执行以下命令。
-
-```sh
-npm ci
-npm run dev
-```
-
-打开终端显示的地址。要连同草稿一起预览，使用 `PREVIEW_DRAFTS=true npm run dev`。
-
-要检查实际部署的静态文件，可以使用 Python 3 在本机预览。
+## 静态构建与部署
 
 ```sh
 npm run build
-npm run typecheck
-python3 -m http.server 8000 --bind 127.0.0.1 --directory out
+npm run preview
 ```
 
-打开 `http://127.0.0.1:8000/`。构建期间会校验文章文件名和元信息，错误消息会给出需要修正的文件。
+构建会运行 TypeScript 检查，然后在 `dist/` 生成首页、归档、笔记、标签和每篇文章的完整 HTML，以及 `404.html`、`feed.xml`、`sitemap.xml` 和 `robots.txt`。可以把整个 `dist/` 放到静态主机，所有旧文章地址都可以直接访问。单独检查类型可运行 `npm run typecheck`。
 
-## 部署与主题
+在 GitHub 仓库选择 **Settings → Pages → Source → GitHub Actions** 后，推送到 `main` 将运行发布工作流。工作流会从 Pages 配置读取站点的完整地址。本地构建默认使用 `https://ethanyu-dev.github.io` 生成绝对链接，如需指定域名或部署到子目录，将实际地址写入 `.env.local` 后重新构建。
 
-仓库的 **Settings → Pages → Source** 使用 **GitHub Actions**。工作流会安装锁定的依赖、运行 Next.js 静态构建，并将 `out/` 发布到 Pages。工作流从 Pages 配置读取 `SITE_URL`，供 RSS、站点地图和分享链接使用。本地构建时，可在 `.env.local` 中设置 `SITE_URL=https://ethanyu-dev.github.io`。
-
-站点名称和简介在 `src/lib/site.ts`，布局和配色在 `src/app/globals.css`，导航、正文排版和深浅色切换组件在 `src/components/`。阅读器可订阅[博客 RSS](https://ethanyu-dev.github.io/feed.xml)。
+```dotenv
+SITE_URL=https://example.com/blog
+```

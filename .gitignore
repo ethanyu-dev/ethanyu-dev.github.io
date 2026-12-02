@@ -1,6 +1,4 @@
 node_modules/
-.next/
-out/
-*.tsbuildinfo
-.env*
+dist/
+.env*.local
 .DS_Store
