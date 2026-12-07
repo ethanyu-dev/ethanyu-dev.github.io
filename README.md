@@ -1,4 +1,4 @@
-# Ethan / log
+# ethan.log
 
 Ethan 的开发者博客。页面使用 React、TypeScript、Vite 与 [UI SDK](https://ui-sdk.dev/) 构建，文章和短笔记使用 Markdown 编写。
 

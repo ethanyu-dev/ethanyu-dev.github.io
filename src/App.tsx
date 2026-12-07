@@ -45,7 +45,7 @@ export default function App({ path, Reader, body }: Props) {
   }
   return <>
     <a href="#main-content" className="skip-link">跳到正文</a>
-    <Header />
+    <Header currentRoute={route} />
     <main id="main-content" tabIndex={-1}>{page}</main>
     <Footer />
   </>

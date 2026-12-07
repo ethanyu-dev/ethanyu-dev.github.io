@@ -6,6 +6,73 @@ const kinds = ["posts", "notes"];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+function readImageSize(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length >= 24 && buf.toString("ascii", 1, 4) === "PNG") {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 8 < buf.length) {
+      if (buf[offset] !== 0xff) { offset++; continue; }
+      const marker = buf[offset + 1];
+      if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        offset += 2;
+        continue;
+      }
+      const len = buf.readUInt16BE(offset + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (offset + 9 <= buf.length) {
+          return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) };
+        }
+      }
+      if (len < 2) break;
+      offset += 2 + len;
+    }
+  }
+  if (buf.length >= 30 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") {
+    const chunk = buf.toString("ascii", 12, 16);
+    if (chunk === "VP8X") {
+      return {
+        width: 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16)),
+        height: 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16)),
+      };
+    }
+    if (chunk === "VP8 " && buf.length >= 30) {
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    }
+    if (chunk === "VP8L" && buf.length >= 25) {
+      const bits = buf.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+  }
+  return null;
+}
+
+function collectImageDimensions(root) {
+  const imagesDir = path.join(root, "public", "images");
+  const dimensions = {};
+  if (!fs.existsSync(imagesDir)) return dimensions;
+  const walk = (dir) => {
+    for (const dirent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, dirent.name);
+      if (dirent.isDirectory()) {
+        walk(full);
+      } else if (/\.(png|jpe?g|webp)$/i.test(dirent.name)) {
+        try {
+          const size = readImageSize(full);
+          if (size && size.width > 0 && size.height > 0) {
+            const rel = "/" + path.relative(path.join(root, "public"), full).split(path.sep).join("/");
+            dimensions[rel] = size;
+          }
+        } catch { /* Ignore unreadable image headers. */ }
+      }
+    }
+  };
+  walk(imagesDir);
+  return dimensions;
+}
+
 function readEntry(root, kind, name, previewDrafts) {
   const file = path.join(root, "content", kind, name);
   const slug = path.basename(name, ".md");
@@ -63,8 +130,10 @@ export function blogContent(root, previewDrafts) {
       }
       if (source !== virtualId) return;
       const entries = loadEntries(root, previewDrafts);
+      const imageDimensions = collectImageDimensions(root);
       if (options?.ssr) {
         return `export const entries = ${JSON.stringify(entries)};
+          export const imageDimensions = ${JSON.stringify(imageDimensions)};
           export async function loadBody(kind, slug) {
             return entries.find(entry => entry.kind === kind && entry.slug === slug)?.body || "";
           }`;
@@ -75,6 +144,7 @@ export function blogContent(root, previewDrafts) {
         return `${JSON.stringify(key)}: () => import(${JSON.stringify(bodyPrefix + key)}).then(module => module.default)`;
       });
       return `export const entries = ${JSON.stringify(summaries)};
+        export const imageDimensions = ${JSON.stringify(imageDimensions)};
         const loaders = { ${loaders.join(",\n")} };
         export async function loadBody(kind, slug) {
           return loaders[kind + "/" + slug]?.() ?? "";

@@ -1,5 +1,5 @@
 ---
-title: "基于 browser use 实现自动化验证的协议演进"
+title: "基于 browser use 实现自动化验证的框架演进"
 description: "本文记录在实践浏览器自动化验证中的设计以及协议和架构转变的一些具体原因"
 date: "2026-12-05"
 tags: ["Browser Agent", "架构演进", "CDP", "Playwright", "LLM"]

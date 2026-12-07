@@ -1,7 +1,6 @@
 import { Button } from '@ui-sdk/react/button'
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@ui-sdk/react/navigation-menu'
-import BenchmarkPreview from './BenchmarkPreview'
-import { Archive as ArchiveIcon, BookOpen, Clock3, Home as HomeIcon, NotebookPen } from 'lucide-react'
+import { Archive as ArchiveIcon, ArrowRight, Clock3, Home as HomeIcon, NotebookPen } from 'lucide-react'
 import { entries, posts, notes, tags, entryUrl, type Entry } from './content'
 import { href, tagPath } from './paths'
 
@@ -12,12 +11,17 @@ function DateLine({ entry }: { entry: Entry }) {
   </div>
 }
 
+function EntryChips({ entry }: { entry: Entry }) {
+  if (!entry.tags.length) return null
+  return <div className="chips">{entry.tags.map(tag => <a key={tag} href={href(tagPath(tag))}>#{tag}</a>)}</div>
+}
+
 function EntryRows({ items }: { items: Entry[] }) {
   return <div className="entry-list">{items.map(entry => <article className="entry-row" key={entryUrl(entry)}>
     <div className="row-entry-info"><span className="category">{entry.category}</span><DateLine entry={entry} /></div>
     <h2><a href={href(entryUrl(entry))}>{entry.title}</a></h2>
     <p>{entry.description}</p>
-    <div className="chips">{entry.tags.map(tag => <a key={tag} href={href(tagPath(tag))}>#{tag}</a>)}</div>
+    <EntryChips entry={entry} />
   </article>)}</div>
 }
 
@@ -44,16 +48,21 @@ function Topics({ active }: { active?: string }) {
 
 function LeadEntry({ entry }: { entry: Entry }) {
   const article = href(entryUrl(entry))
-  const showBenchmark = entry.kind === 'posts' && entry.slug === 'javascript-jit-measure-before-optimizing'
-  return <article className={'lead-entry' + (showBenchmark ? '' : ' text-only')}>
+  return <article className="lead-entry">
     <div className="lead-copy">
-      <div className="feature-meta"><span className="category">{entry.category}</span><span className="meta-separator" aria-hidden="true">·</span><time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time></div>
+      <div className="row-entry-info">
+        <span className="category">{entry.category}</span>
+        <DateLine entry={entry} />
+      </div>
       <h2><a href={article}>{entry.title}</a></h2>
       <p>{entry.description}</p>
-      <div className="read-row"><Button render={<a href={article} />} className="read-button" data-variant="solid"><BookOpen size={17} aria-hidden="true" />阅读全文</Button>
-        <span className="read-duration"><Clock3 size={15} />{entry.minutes} 分钟阅读</span></div>
+      <div className="lead-footer">
+        <EntryChips entry={entry} />
+        <Button render={<a href={article} />} className="read-button" data-variant="solid">
+          阅读全文<ArrowRight size={15} aria-hidden="true" />
+        </Button>
+      </div>
     </div>
-    {showBenchmark && <BenchmarkPreview />}
   </article>
 }
 
@@ -76,7 +85,7 @@ export function Notes() {
   return <div className="shell interior">
     <Masthead title="短笔记" subtitle="阅读片段、随手发现，以及还在生长的想法。" />
     {notes.length ? <EntryRows items={notes} /> : <div className="empty-state">
-      <NotebookPen size={34} strokeWidth={1.4}/><h2>还没有发布短笔记</h2><a className="text-link" href={href('/#writing')}>浏览文章</a>
+      <NotebookPen size={34} strokeWidth={1.4} /><h2>还没有发布短笔记</h2><a className="text-link" href={href('/#writing')}>浏览文章</a>
     </div>}
   </div>
 }

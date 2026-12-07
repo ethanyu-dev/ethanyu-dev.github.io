@@ -1,6 +1,6 @@
 export const site = {
-  name: "Ethan Log",
-  description: "记录日常所见，实践中的发现，以及值得留下的思考。一个持续更新的开发者笔记本。",
+  name: "ethan.log",
+  description: "记录 AI、工程实践与性能实验的过程和结果，一个持续更新的开发者日志。",
   url: "https://ethanyu-dev.github.io",
 };
 
@@ -12,7 +12,7 @@ function escapeMarkup(value) {
 export function pagesFor(entries) {
   const tags = [...new Set(entries.flatMap(entry => entry.tags))];
   return [
-    { path: "/", title: site.name + " · 开发笔记" },
+    { path: "/", title: site.name + " · 工程实践记录" },
     { path: "/notes/", title: "短笔记" },
     { path: "/archive/", title: "归档" },
     ...entries.map(entry => ({
