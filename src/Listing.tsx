@@ -68,7 +68,7 @@ function LeadEntry({ entry }: { entry: Entry }) {
 
 export function Home() {
   return <div className="shell home">
-    <Masthead title="工程实践记录" subtitle="我在这里记录 AI 与工程实践，也写下性能实验的过程和结果。" />
+    <Masthead title="排障、架构与性能实验" subtitle="记录真实线上故障拆解、Agent 与前端基础设施演进，以及可复现的运行时基准实验。" />
     <section id="writing" aria-labelledby="latest-title">
       <div className="section-head"><h2 id="latest-title">最新文章</h2><span>{posts.length} 篇</span></div>
       {posts[0] ? <LeadEntry entry={posts[0]} /> : <p className="empty-note">还没有发布文章。</p>}
@@ -92,8 +92,9 @@ export function Notes() {
 
 export function ArchivePage() {
   const years = Array.from(new Set(entries.map(entry => entry.date.slice(0, 4)))).sort().reverse()
+  const scope = notes.length > 0 ? '全部文章与短笔记' : '全部文章'
   return <div className="shell interior">
-    <Masthead title="归档" subtitle={'全部文章与短笔记，按发布时间排列。共 ' + entries.length + ' 篇。'} />
+    <Masthead title="归档" subtitle={`${scope}，按发布时间排列（共 ${entries.length} 篇）。`} />
     {years.length === 0 && <p className="empty-note">还没有发布记录。</p>}
     {years.map(year => <section className="archive-group" key={year}>
       <h2>{year}<ArchiveIcon size={20} strokeWidth={1.4} /></h2>
@@ -108,8 +109,9 @@ export function ArchivePage() {
 
 export function TopicPage({ topic }: { topic: string }) {
   const items = entries.filter(entry => entry.tags.includes(topic))
+  const unit = items.every(item => item.kind === 'posts') ? '篇文章' : '篇记录'
   return <div className="shell interior">
-    <Masthead title={topic} subtitle={'收录了 ' + items.length + ' 篇与这个话题有关的记录。'} />
+    <Masthead title={topic} subtitle={`共 ${items.length} ${unit}。`} />
     <Topics active={topic} /><EntryRows items={items} />
   </div>
 }

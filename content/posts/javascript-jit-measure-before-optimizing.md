@@ -1,9 +1,9 @@
 ---
 title: "JavaScript 为什么有时能接近 Wasm？一次 V8 性能实验"
-description: "为什么 JavaScript 的热点循环有时能接近 Rust 编译的 Wasm？从同算法实测出发，逐步理解预热、类型反馈、对象形状与去优化。"
+description: "从同一段双精度浮点求和的实测数据出发，逐步拆解 V8 预热、类型反馈、数组存储、对象形状（Map）与去优化对执行耗时的真实影响及适用边界。"
 date: "2026-10-29"
 tags: ["JavaScript", "TypeScript", "V8", "WebAssembly", "Rust", "性能优化"]
-category: "工程实践"
+category: "性能实验"
 featured: false
 demo: false
 draft: false

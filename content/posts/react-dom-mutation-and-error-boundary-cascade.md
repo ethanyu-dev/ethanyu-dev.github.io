@@ -1,9 +1,9 @@
 ---
 title: "从一条被掩盖的 DOM 报错谈起：React 节点插入定位与 Next.js 错误边界"
-description: "一次同时抛出 Context 缺失与 removeChild 的线上白屏排查：拆解 React Fragment 与 Fiber 节点的 DOM 插入定位机制、外部脚本与网页翻译改写 DOM 的冲突原因，以及 Next.js App Router 全局错误页二次崩溃的设计盲区。"
+description: "一次同时抛出 Context 缺失与 removeChild 的线上白屏排查：还原 React Fragment 在外部脚本与网页翻译改写 DOM 时的插入冲突，以及 Next.js 全局错误页二次崩溃吞掉第一现场的原因。"
 date: "2026-12-02"
 tags: ["React", "Next.js", "DOM", "错误处理", "故障排查"]
-category: "工程实践"
+category: "线上排障"
 featured: false
 demo: false
 draft: false
@@ -34,9 +34,9 @@ The node to be removed is not a child of this node.
 
 下面均通过独立的最小代码示例还原各个环节的机制与改法。
 
-## 一、外部脚本改写 DOM 后，React 为什么会在插入节点时崩溃
+## 外部脚本改写 DOM 后，条件渲染为什么会崩溃
 
-### 1. 一个 15 行的最小复现
+### 一个 15 行的最小复现
 
 先把框架路由、状态库和国际化全部剥离，只保留最核心的 DOM 结构，下面这段代码就能稳定复现故障的真正起点：
 
@@ -87,7 +87,7 @@ The node before which the new node is to be inserted is not a child of this node
 
 明明只是在 `FloatingAction` 组件内部把 `false` 变成了 `<button>`，为什么会和它外面的 `<script>` 节点撞上？这要从 Fiber 节点与 `Fragment` 在插入真实 DOM 时如何确定参照节点说起。
 
-### 2. Fiber 节点与 `Fragment` 在真实 DOM 中的映射
+### Fiber 节点与 `Fragment` 的 DOM 映射
 
 React 内部维护着一棵内存中的 Fiber 树，每个 Fiber 节点通过 `return`（父节点）、`child`（首个子节点）和 `sibling`（下一个兄弟节点）三个指针相连。
 
@@ -104,7 +104,7 @@ React 内部维护着一棵内存中的 Fiber 树，每个 Fiber 节点通过 `r
 
 第二，**`Fragment`（`<>...</>`）和函数组件、`Context.Provider` 一样，在真实 DOM 树里是完全透明的**。`FloatingAction` 返回 `Fragment` 意味着它没有属于自己的真实 DOM 外壳：它内部将来挂载的任何 DOM 元素，都会直接成为外层 `#container` 的直接子节点；对它的增删定位，也会直接作用在 `#container` 上。
 
-### 3. React commit 阶段的插入位置查找过程
+### commit 阶段如何查找插入参照节点
 
 当 `ready` 从 `false` 变为 `true`，React 创建好 `<button>` 的 DOM 实例后，不能简单调用 `container.appendChild(button)`——因为从 JSX 顺序上看，`<FloatingAction />` 写在 `<script>` **前面**，如果直接 `appendChild`，`<button>` 就会跑到 `#container` 末尾，破坏声明顺序。
 
@@ -119,11 +119,11 @@ React 内部维护着一棵内存中的 Fiber 树，每个 Fiber 节点通过 `r
 
 把前面最小复现的三个时刻画成对照图，整个崩溃过程就一目了然了：
 
-![外部脚本替换节点后，React 条件渲染从初始挂载、外部替换 DOM 到跨出 Fragment 查找插入参照节点失败的三步对照图](/images/react-dom-error/fiber-dom-insert-before.png)
+![外部脚本替换 <script> 节点后，宿主 Fiber 仍持有已脱离父容器的旧引用；当左侧裸 Fragment 动态插入按钮时，向右查找到该失效参照节点导致 insertBefore 崩溃。](/images/react-dom-error/fiber-dom-insert-before.png)
 
 哪怕 `<FloatingAction />` 和 `<script>` 之间隔着多层 `Context.Provider`，甚至中间还夹着好几个只返回 `null` 或 `Portal` 的全局辅助组件，只要它们都没有在 `#container`（或 `<body>`）下产出真实宿主节点，`getHostSibling` 就会一路穿透这些非宿主边界，精准撞上末尾那个已被替换掉的 `<script>` 节点。
 
-### 4. 容器隔离为什么能阻断 `insertBefore`，以及残余的 `removeChild` 隐患
+### 外层容器隔离的作用与残余隐患
 
 如果给 `FloatingAction` 包一层常驻的宿主元素 `<div>`：
 
@@ -144,7 +144,7 @@ function FloatingAction({ ready }: { ready: boolean }) {
 
 ---
 
-## 二、网页翻译与文本节点：日常 JSX 中更常见的同类问题
+## 开启网页翻译时，为什么点击按钮也会白屏
 
 理解了宿主 Fiber 的 `stateNode` 与相邻参照节点查找后，就能顺带解释另一个在日常业务代码中更常遇到的问题：**开启浏览器的网页自动翻译功能（或翻译类浏览器扩展）后，点击按钮加载、切换标签页时页面突然白屏报错。**
 
@@ -198,13 +198,13 @@ function SubmitButton({ loading }: { loading: boolean }) {
 
 ---
 
-## 三、当全局错误页自己崩溃：Next.js App Router 的错误边界盲区
+## 全局错误页二次崩溃：App Router 的错误边界盲区
 
 回到文章开头的疑问：如果底层真正发生的是 `insertBefore` 的 `NotFoundError`，为什么控制台里看到的第一条报错却是 `useI18n must be used inside I18nProvider`，第二条变成了 `removeChild`？
 
 原因出在 **Next.js App Router 的错误边界层级** 与 **`global-error.tsx` 的错误实现** 叠加上。
 
-### 1. `app/error.tsx` 管不到的盲区
+### `app/error.tsx` 覆盖不到的组件
 
 在 Next.js App Router 中，很多人直觉以为根目录放了 `app/error.tsx` 就能兜住全站所有客户端异常。但看一眼根布局常见的写法：
 
@@ -230,13 +230,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 App Router 在运行时实际组装出的组件层级与异常冒泡路径如下：
 
-![Next.js App Router 错误边界包裹范围与全局错误页二次崩溃链路图](/images/react-dom-error/nextjs-error-boundary-cascade.png)
+![RootLayout 中与 children 平级的全局组件不受 app/error.tsx 保护，异常直达 global-error.tsx；而全局错误页复用了依赖 Context 的头部组件，触发二次崩溃并吞掉原始报错。](/images/react-dom-error/nextjs-error-boundary-cascade.png)
 
 `app/error.tsx` 对应的 `ErrorBoundary` 只包裹 `{children}` 这一支子树（这样子页面出错时，外层的根布局导航和 `Provider` 还能保留）。而直接挂在 `RootLayout` 里、与 `<div id="root">{children}</div>` 平级的 `<FloatingWidget />`，**处于 `app/error.tsx` 的保护范围之外**。
 
-一旦 `<FloatingWidget />` 在渲染或提交 DOM 时抛出异常（例如第一节中的 `insertBefore` 失败），`app/error.tsx` 根本接不到这个错误，异常会直接向上击穿 `RootLayout`，落到最外层的 `GlobalErrorBoundary`（`app/global-error.tsx`）。
+一旦 `<FloatingWidget />` 在渲染或提交 DOM 时抛出异常（例如前文中的 `insertBefore` 失败），`app/error.tsx` 根本接不到这个错误，异常会直接向上击穿 `RootLayout`，落到最外层的 `GlobalErrorBoundary`（`app/global-error.tsx`）。
 
-### 2. `global-error.tsx` 复用业务组件引发的连锁崩溃
+### `global-error.tsx` 复用业务组件的连锁反应
 
 再看一种在项目迭代中很常见的 `app/global-error.tsx` 错误写法——早期为了视觉统一，直接把普通错误页里的站点头部 `<SiteHeader />` 和错误展示组件搬了过来，后来全站接入国际化或状态库改造了 `<SiteHeader />`，却忘了 `global-error.tsx` 的特殊性：
 
@@ -276,7 +276,7 @@ export default function GlobalError({
 3. `GlobalErrorBoundary` 准备用 `global-error.tsx` 替换 `RootLayout`：渲染 `<SiteHeader />` 时因没有 `I18nProvider`，抛出**控制台第一条错误** `useI18n must be used inside I18nProvider`；
 4. 最顶层的 `GlobalErrorBoundary` 自身渲染失败，React 卸载整个原 `RootLayout` 子树，在 `commitDeletionEffects` 中遍历到 `<body>` 末尾那个 `<script>` Fiber，执行 `document.body.removeChild(旧 script 节点)`，再次在同一个失效节点上抛出**控制台第二条错误** `Failed to execute 'removeChild' on 'Node'`。
 
-### 3. 自包含的 `global-error.tsx` 写法
+### 零外部依赖的 `global-error.tsx` 写法
 
 `global-error.tsx` 应当视作应用最后一道静态兜底页面：自带 `<html>` 与 `<body>`、使用内联或零依赖基础样式、**绝不引用任何依赖 `Context`、路由状态或外部业务数据的组件**，并在 `useEffect` 中第一时间把原始 `error` 记录或上报出去：
 
@@ -325,7 +325,7 @@ export default function GlobalError({
 
 ---
 
-## 四、排障复盘：当控制台第一条报错是假象
+## 当控制台第一条报错是假象，如何反推根因
 
 回看这类问题的排查过程，最容易耽误时间的地方在于：**把崩溃链条末端的结果当成了原因，又因为缺少复现前置条件而误判为“偶发环境问题”。**
 
@@ -344,7 +344,7 @@ export default function GlobalError({
 
 ---
 
-## 五、四条编码防护规则
+## 四条编码防护规则
 
 把上面的机制整理成日常开发与代码审查时可以直接核对的四条规则：
 

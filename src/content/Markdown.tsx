@@ -1,7 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import type { Element, ElementContent } from 'hast'
-import { Button } from '@ui-sdk/react/button'
-import { Toggle } from '@ui-sdk/react/toggle'
 import { Check, Copy, WrapText, ZoomIn } from 'lucide-react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
@@ -19,7 +17,17 @@ const languageNames: Record<string, string> = {
   rust: 'Rust', bash: 'Bash', shell: 'Shell', sh: 'Shell', shellscript: 'Shell',
   html: 'HTML', xml: 'XML', css: 'CSS', json: 'JSON', yaml: 'YAML', yml: 'YAML',
   md: 'Markdown', markdown: 'Markdown', py: 'Python', python: 'Python',
-  text: '纯文本', txt: '纯文本',
+  text: 'TEXT', txt: 'TEXT',
+}
+
+const languageDots: Record<string, string> = {
+  ts: '#2563eb', typescript: '#2563eb', tsx: '#2563eb',
+  js: '#d97706', javascript: '#d97706', jsx: '#d97706',
+  json: '#0d9488', yaml: '#0d9488', yml: '#0d9488',
+  rust: '#c2410c',
+  bash: '#16a34a', shell: '#16a34a', sh: '#16a34a', shellscript: '#16a34a',
+  html: '#7c3aed', xml: '#7c3aed', css: '#7c3aed',
+  py: '#2563eb', python: '#2563eb',
 }
 
 function codeText(node: Element | ElementContent): string {
@@ -30,7 +38,7 @@ function codeText(node: Element | ElementContent): string {
 function CodeBlock({ node, children }: { node?: Element; children?: ReactNode }) {
   const [wrapped, setWrapped] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
-  const [overflowRight, setOverflowRight] = useState(false)
+  const [overflow, setOverflow] = useState({ left: false, right: false })
   const preRef = useRef<HTMLPreElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const code = node?.children.find(
@@ -40,8 +48,9 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
   const languageClass = Array.isArray(classes)
     ? classes.find((name) => String(name).startsWith('language-'))
     : undefined
-  const language = String(languageClass ?? '').replace(/^language-/, '')
-  const label = languageNames[language] || language || '纯文本'
+  const language = String(languageClass ?? '').replace(/^language-/, '').toLowerCase()
+  const label = languageNames[language] || (language ? language.toUpperCase() : 'TEXT')
+  const dotColor = languageDots[language]
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -50,10 +59,12 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
     if (!pre) return
     function syncOverflow() {
       if (!pre || wrapped) {
-        setOverflowRight(false)
+        setOverflow((prev) => (prev.left || prev.right ? { left: false, right: false } : prev))
         return
       }
-      setOverflowRight(pre.scrollWidth - pre.clientWidth - pre.scrollLeft > 4)
+      const left = pre.scrollLeft > 4
+      const right = pre.scrollWidth - pre.clientWidth - pre.scrollLeft > 4
+      setOverflow((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
     }
     syncOverflow()
     pre.addEventListener('scroll', syncOverflow, { passive: true })
@@ -77,25 +88,50 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
     }
   }
 
+  const isCopied = copyState === 'copied'
+
   return (
     <div className="code-block" data-wrapped={wrapped}>
       <div className="code-toolbar">
-        <span className="code-language">{label}</span>
+        <span className="code-language">
+          <i
+            className="code-lang-dot"
+            style={dotColor ? { background: dotColor } : undefined}
+            aria-hidden="true"
+          />
+          <span>{label}</span>
+        </span>
         <div className="code-actions">
-          <Toggle pressed={wrapped} onPressedChange={setWrapped}>
-            <WrapText size={14} aria-hidden="true" />换行
-          </Toggle>
-          <Button type="button" aria-label={`复制 ${label} 代码`} pendingAnnouncement="正在复制代码" onClick={copy}>
-            {copyState === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            {copyState === 'copied' ? '已复制' : '复制'}
-          </Button>
+          <button
+            type="button"
+            className="code-action-btn"
+            aria-pressed={wrapped}
+            onClick={() => setWrapped((prev) => !prev)}
+          >
+            <WrapText size={13.5} aria-hidden="true" />
+            <span>换行</span>
+          </button>
+          <button
+            type="button"
+            className="code-action-btn"
+            data-copied={isCopied || undefined}
+            aria-label={`复制 ${label} 代码`}
+            onClick={copy}
+          >
+            {isCopied ? <Check size={13.5} aria-hidden="true" /> : <Copy size={13.5} aria-hidden="true" />}
+            <span>{isCopied ? '已复制' : '复制'}</span>
+          </button>
         </div>
       </div>
-      <div className="code-pre-wrap" data-overflow-right={overflowRight}>
+      <div
+        className="code-pre-wrap"
+        data-overflow-left={overflow.left}
+        data-overflow-right={overflow.right}
+      >
         <pre ref={preRef} tabIndex={0} role="region" aria-label={`${label} 代码`}>{children}</pre>
       </div>
       <span role="status" className={copyState === 'error' ? 'code-feedback' : 'prose-visually-hidden'}>
-        {copyState === 'copied' ? '代码已复制' : copyState === 'error' ? '复制失败，请选择代码后手动复制。' : ''}
+        {isCopied ? '代码已复制' : copyState === 'error' ? '复制失败，请选择代码后手动复制。' : ''}
       </span>
     </div>
   )

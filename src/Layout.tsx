@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Separator } from '@ui-sdk/react/separator'
 import { Toggle } from '@ui-sdk/react/toggle'
 import { Moon, Rss, Sun } from 'lucide-react'
@@ -6,6 +6,7 @@ import { href } from './paths'
 import { notes } from './content'
 
 function BrandMark({ size = 22 }: { size?: number }) {
+  const gradId = useId()
   return (
     <svg
       className="brand-mark"
@@ -14,7 +15,13 @@ function BrandMark({ size = 22 }: { size?: number }) {
       viewBox="0 0 32 32"
       aria-hidden="true"
     >
-      <rect x="1" y="1" width="30" height="30" rx="7.5" className="brand-mark-bg" />
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" className="brand-mark-stop-start" />
+          <stop offset="100%" className="brand-mark-stop-end" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="30" height="30" rx="7.5" fill={`url(#${gradId})`} />
       <rect x="8.5" y="7.8" width="15" height="3.6" rx="1.8" className="brand-mark-bar" />
       <rect x="8.5" y="14.2" width="10.5" height="3.6" rx="1.8" className="brand-mark-bar brand-mark-mid" />
       <rect x="8.5" y="20.6" width="15" height="3.6" rx="1.8" className="brand-mark-bar" />

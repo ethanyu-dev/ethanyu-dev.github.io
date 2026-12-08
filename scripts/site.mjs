@@ -1,6 +1,6 @@
 export const site = {
   name: "ethan.log",
-  description: "记录 AI、工程实践与性能实验的过程和结果，一个持续更新的开发者日志。",
+  description: "记录真实线上排障、系统架构演进与可复现的性能实验。",
   url: "https://ethanyu-dev.github.io",
 };
 
@@ -12,14 +12,14 @@ function escapeMarkup(value) {
 export function pagesFor(entries) {
   const tags = [...new Set(entries.flatMap(entry => entry.tags))];
   return [
-    { path: "/", title: site.name + " · 工程实践记录" },
+    { path: "/", title: site.name + " · 排障、架构与性能实验" },
     { path: "/notes/", title: "短笔记" },
     { path: "/archive/", title: "归档" },
     ...entries.map(entry => ({
       path: `/${entry.kind}/${entry.slug}/`, title: entry.title,
       description: entry.description, entry,
     })),
-    ...tags.map(tag => ({ path: `/tags/${encodeURIComponent(tag)}/`, title: `标签 · ${tag}` })),
+    ...tags.map(tag => ({ path: `/tags/${encodeURIComponent(tag)}/`, title: `话题 · ${tag}` })),
     { path: "/404/", title: "未找到页面", missing: true },
   ];
 }

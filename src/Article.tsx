@@ -122,7 +122,7 @@ function TocLinkList({
   onNavigate?: () => void
 }) {
   return (
-    <nav className="reader-toc-links" aria-label="文章目录">
+    <nav className="reader-toc-links" aria-label="目录">
       {sections.map(({ id, title, depth }) => (
         <a
           key={id}
@@ -166,7 +166,7 @@ function TableOfContents({ sections, current }: { sections: TocHeading[]; curren
 
   const triggerLabel = (
     <>
-      <span className="reader-toc-label"><List size={16} aria-hidden="true" />文章目录</span>
+      <span className="reader-toc-label"><List size={16} aria-hidden="true" />目录</span>
       <ChevronDown size={16} aria-hidden="true" />
     </>
   )
@@ -174,7 +174,7 @@ function TableOfContents({ sections, current }: { sections: TocHeading[]; curren
   return (
     <aside className="reader-sidebar" ref={sidebarRef}>
       <div className="reader-desktop-toc">
-        <h2 className="reader-toc-label">文章目录</h2>
+        <h2 className="reader-toc-label">目录</h2>
         <TocLinkList sections={sections} current={current} />
       </div>
       {mobileOpen === null ? (
@@ -241,8 +241,8 @@ function FloatingReaderControls({ sections, current }: { sections: TocHeading[];
             type="button"
             className="reader-fab-btn reader-fab-toc"
             onClick={() => setDrawerOpen(true)}
-            aria-label="打开文章目录"
-            title="文章目录"
+            aria-label="打开目录"
+            title="目录"
           >
             <List size={16} aria-hidden="true" />
             <span>目录</span>
@@ -264,12 +264,12 @@ function FloatingReaderControls({ sections, current }: { sections: TocHeading[];
           className="toc-drawer-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="文章目录"
+          aria-label="目录"
           onClick={(event) => { if (event.target === event.currentTarget) setDrawerOpen(false) }}
         >
           <div className="toc-drawer-panel">
             <div className="toc-drawer-head">
-              <span className="reader-toc-label"><List size={16} aria-hidden="true" />文章目录</span>
+              <span className="reader-toc-label"><List size={16} aria-hidden="true" />目录</span>
               <button
                 type="button"
                 className="icon-button"

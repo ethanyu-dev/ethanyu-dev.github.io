@@ -10,7 +10,7 @@
 .reading-progress-bar {
   width: 100%;
   height: 100%;
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--accent), var(--accent-shift));
   transform-origin: left center;
   will-change: transform;
 }

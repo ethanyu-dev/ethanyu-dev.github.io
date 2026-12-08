@@ -1,13 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
-    .bg { fill: #46588b; }
+    .s0 { stop-color: #1f4ec4; }
+    .s1 { stop-color: #0d82e3; }
     .bar { fill: #ffffff; }
-    .mid { fill: #ffffff; opacity: 0.78; }
+    .mid { fill: #ffffff; opacity: 0.82; }
     @media (prefers-color-scheme: dark) {
-      .bg { fill: #5b72b5; }
+      .s0 { stop-color: #5b8ef5; }
+      .s1 { stop-color: #4cc9ff; }
     }
   </style>
-  <rect class="bg" x="1" y="1" width="30" height="30" rx="7.5" />
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" class="s0" />
+      <stop offset="100%" class="s1" />
+    </linearGradient>
+  </defs>
+  <rect fill="url(#g)" x="1" y="1" width="30" height="30" rx="7.5" />
   <rect class="bar" x="8.5" y="7.8" width="15" height="3.6" rx="1.8" />
   <rect class="mid" x="8.5" y="14.2" width="10.5" height="3.6" rx="1.8" />
   <rect class="bar" x="8.5" y="20.6" width="15" height="3.6" rx="1.8" />
