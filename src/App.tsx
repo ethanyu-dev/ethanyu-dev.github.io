@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { getEntry, tags, type Entry } from './content'
+import type { CompiledArticle } from './content/types'
 import { ArchivePage, Home, Notes, NotFound, TopicPage } from './Listing'
 import { Header, Footer } from './Layout'
 
@@ -24,10 +25,10 @@ function topicAt(path: string) {
 interface Props {
   path: string
   Reader?: ComponentType<{ entry: Entry }>
-  body?: string
+  article?: CompiledArticle
 }
 
-export default function App({ path, Reader, body }: Props) {
+export default function App({ path, Reader, article }: Props) {
   const route = normalizedPath(path)
   const entry = entryAt(route)
   const topic = topicAt(route)
@@ -41,7 +42,7 @@ export default function App({ path, Reader, body }: Props) {
   } else if (topic) {
     page = <TopicPage topic={topic} />
   } else if (entry && Reader) {
-    page = <Reader entry={body === undefined ? entry : { ...entry, body }} />
+    page = <Reader entry={article ? { ...entry, ...article } : entry} />
   }
   return <>
     <a href="#main-content" className="skip-link">跳到正文</a>
