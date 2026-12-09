@@ -14,11 +14,13 @@ function setCopyButtonState(
   button: HTMLButtonElement,
   status: HTMLElement | null,
   state: 'idle' | 'copied' | 'error',
+  langLabel: string,
 ) {
   const icon = button.querySelector('svg')
   const label = button.querySelector('span')
   if (state === 'copied') {
     button.setAttribute('data-copied', 'true')
+    button.setAttribute('aria-label', `已复制 ${langLabel} 代码`)
     if (icon) {
       icon.setAttribute('class', 'lucide lucide-check')
       icon.innerHTML = CHECK_SVG_INNER
@@ -30,6 +32,7 @@ function setCopyButtonState(
     }
   } else {
     button.removeAttribute('data-copied')
+    button.setAttribute('aria-label', `复制 ${langLabel} 代码`)
     if (icon) {
       icon.setAttribute('class', 'lucide lucide-copy')
       icon.innerHTML = COPY_SVG_INNER
@@ -75,6 +78,7 @@ export const Markdown = memo(function Markdown({
       const wrapBtn = block.querySelector<HTMLButtonElement>('[data-code-action="wrap"]')
       const copyBtn = block.querySelector<HTMLButtonElement>('[data-code-action="copy"]')
       const status = block.querySelector<HTMLElement>('[role="status"]')
+      const langLabel = block.querySelector<HTMLElement>('.code-language > span')?.textContent?.trim() || 'TEXT'
 
       const syncOverflow = () => {
         if (!pre || !preWrap) return
@@ -121,14 +125,14 @@ export const Markdown = memo(function Markdown({
           }
           try {
             await navigator.clipboard.writeText(code.textContent ?? '')
-            setCopyButtonState(copyBtn, status, 'copied')
+            setCopyButtonState(copyBtn, status, 'copied', langLabel)
             timer = setTimeout(() => {
               if (timer !== undefined) timers.delete(timer)
-              setCopyButtonState(copyBtn, status, 'idle')
+              setCopyButtonState(copyBtn, status, 'idle', langLabel)
             }, 2000)
             timers.add(timer)
           } catch {
-            setCopyButtonState(copyBtn, status, 'error')
+            setCopyButtonState(copyBtn, status, 'error', langLabel)
           }
         }
         copyBtn.addEventListener('click', onCopyClick)
@@ -145,8 +149,15 @@ export const Markdown = memo(function Markdown({
         const right = scrollEl.scrollWidth - scrollEl.clientWidth - scrollEl.scrollLeft > 4
         wrap.setAttribute('data-overflow-left', String(left))
         wrap.setAttribute('data-overflow-right', String(right))
-        if (left || right) scrollEl.setAttribute('tabindex', '0')
-        else scrollEl.removeAttribute('tabindex')
+        if (left || right) {
+          scrollEl.setAttribute('tabindex', '0')
+          scrollEl.setAttribute('role', 'region')
+          scrollEl.setAttribute('aria-label', '可横向滚动的数据表格')
+        } else {
+          scrollEl.removeAttribute('tabindex')
+          scrollEl.removeAttribute('role')
+          scrollEl.removeAttribute('aria-label')
+        }
       }
       syncTable()
       scrollEl.addEventListener('scroll', syncTable, { passive: true })
