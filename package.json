@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "audit:images": "node scripts/audit-images.mjs"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.23",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
     "gray-matter": "^4.0.3",
+    "sharp": "^0.35.6",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"
   },

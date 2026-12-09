@@ -19,7 +19,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
     build: { cssCodeSplit: false },
     plugins: [
       react(),
-      blogContent(root, previewDrafts),
+      blogContent(root, previewDrafts, { optimize: command === "build" }),
       {
         name: "blog-site-documents",
         transformIndexHtml(html, context) {

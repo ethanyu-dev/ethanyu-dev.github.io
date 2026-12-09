@@ -2,16 +2,18 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, loadEnv } from "vite";
-import { loadEntries } from "./content.mjs";
+import { loadEntries, writeOptimizedImagesToDist } from "./content.mjs";
 import { documentsFor, pageHead, pagesFor, site } from "./site.mjs";
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
 const env = loadEnv("production", root, "SITE_");
 const siteUrl = (env.SITE_URL || site.url).replace(/\/+$/, "");
-const pages = pagesFor(loadEntries(root));
+const entries = loadEntries(root);
+const pages = pagesFor(entries);
 
 await build();
+await writeOptimizedImagesToDist(root, dist, entries);
 const template = await fs.readFile(path.join(dist, "index.html"), "utf8");
 const headMarker = "<!--page-head-->";
 const rootMarker = '<div id="root"></div>';

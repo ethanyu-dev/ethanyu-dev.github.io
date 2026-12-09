@@ -4,7 +4,7 @@ import { Check, Copy, WrapText, ZoomIn } from 'lucide-react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
-import { imageDimensions } from 'virtual:blog-content'
+import { imageManifest, type ResponsiveImageVariant } from 'virtual:blog-content'
 import { extractMarkdownImages, remarkHeadingIds } from './headings'
 import { ImageLightbox } from './ImageViewer'
 import './prose.css'
@@ -170,11 +170,66 @@ function ScrollableTable({ children, ...props }: ComponentPropsWithoutRef<'table
   )
 }
 
+const IMAGE_SIZES = '(max-width: 860px) 100vw, 720px'
+
 function assetUrl(input: string) {
   const url = defaultUrlTransform(input)
   return url.startsWith('/') && !url.startsWith('//')
     ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${url}`
     : url
+}
+
+function stripBaseUrl(input: string) {
+  const base = import.meta.env.BASE_URL
+  if (base !== '/' && input.startsWith(base)) {
+    return '/' + input.slice(base.length)
+  }
+  return input
+}
+
+function formatSrcSet(variants: ResponsiveImageVariant[]) {
+  return variants.map((variant) => `${assetUrl(variant.src)} ${variant.width}w`).join(', ')
+}
+
+function ResponsiveImage({
+  rawSrc,
+  src,
+  alt,
+  imgProps,
+}: {
+  rawSrc: string
+  src: string
+  alt: string
+  imgProps?: ComponentPropsWithoutRef<'img'>
+}) {
+  const manifest = imageManifest[rawSrc]
+  const fallbackSrc = manifest ? assetUrl(manifest.src) : src
+  const hasVariants = Boolean(manifest && (manifest.avif.length > 0 || manifest.webp.length > 0))
+  const img = (
+    <img
+      src={fallbackSrc}
+      alt={alt}
+      width={manifest?.width}
+      height={manifest?.height}
+      loading="lazy"
+      decoding="async"
+      {...imgProps}
+    />
+  )
+
+  if (!hasVariants || !manifest) return img
+
+  return (
+    <picture>
+      {manifest.avif.length > 0 && (
+        <source type="image/avif" srcSet={formatSrcSet(manifest.avif)} sizes={IMAGE_SIZES} />
+      )}
+      {manifest.webp.length > 0 && (
+        <source type="image/webp" srcSet={formatSrcSet(manifest.webp)} sizes={IMAGE_SIZES} />
+      )}
+      {img}
+    </picture>
+  )
 }
 
 function getStandaloneImage(node?: Element): Element | null {
@@ -190,7 +245,15 @@ function getStandaloneImage(node?: Element): Element | null {
 
 export const Markdown = memo(function Markdown({ body }: { body: string }) {
   const gallery = useMemo(
-    () => extractMarkdownImages(body).map((img) => ({ src: assetUrl(img.rawSrc), alt: img.alt })),
+    () => extractMarkdownImages(body).map((img) => {
+      const manifest = imageManifest[img.rawSrc]
+      const src = assetUrl(img.rawSrc)
+      return {
+        src,
+        fullSrc: manifest ? assetUrl(manifest.fullSrc) : src,
+        alt: img.alt,
+      }
+    }),
     [body],
   )
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
@@ -224,10 +287,10 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
     p: ({ node, children, ...props }) => {
       const imgNode = getStandaloneImage(node)
       if (!imgNode) return <p {...props}>{children}</p>
-      const rawSrc = String(imgNode.properties?.src ?? '')
+      const propSrc = String(imgNode.properties?.src ?? '')
+      const rawSrc = stripBaseUrl(propSrc)
       const alt = String(imgNode.properties?.alt ?? '')
       const src = assetUrl(rawSrc)
-      const dims = imageDimensions[rawSrc]
       const index = gallery.findIndex((item) => item.src === src && item.alt === alt)
       const resolvedIndex = index >= 0 ? index : gallery.findIndex((item) => item.src === src)
 
@@ -243,14 +306,7 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
             }}
             aria-label={alt ? `放大查看图片：${alt}` : '放大查看图片'}
           >
-            <img
-              src={src}
-              alt={alt}
-              width={dims?.width}
-              height={dims?.height}
-              loading="lazy"
-              decoding="async"
-            />
+            <ResponsiveImage rawSrc={rawSrc} src={src} alt={alt} />
             <span className="prose-figure-hint" aria-hidden="true">
               <ZoomIn size={13} />
               <span>查看大图</span>
@@ -261,21 +317,8 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
       )
     },
     img: ({ node: _node, src = '', alt = '', ...props }) => {
-      const rawKey = src.startsWith(import.meta.env.BASE_URL)
-        ? '/' + src.slice(import.meta.env.BASE_URL.length)
-        : src
-      const dims = imageDimensions[rawKey]
-      return (
-        <img
-          src={src}
-          alt={alt}
-          width={dims?.width}
-          height={dims?.height}
-          loading="lazy"
-          decoding="async"
-          {...props}
-        />
-      )
+      const rawKey = stripBaseUrl(src)
+      return <ResponsiveImage rawSrc={rawKey} src={src} alt={alt} imgProps={props} />
     },
   }), [gallery])
 
