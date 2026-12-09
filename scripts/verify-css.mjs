@@ -20,9 +20,10 @@ const EXPECTED_USED_SLOTS = [
   "button",
   "toggle",
   "separator",
-  "navigation-menu",
   "collapsible-trigger",
   "collapsible-panel",
+  "dialog-backdrop",
+  "dialog-content",
 ];
 
 const errors = [];

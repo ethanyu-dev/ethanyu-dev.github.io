@@ -85,6 +85,12 @@
   cursor: default;
 }
 
+.lightbox-btn:focus-visible,
+.lightbox-nav:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .lightbox-zoom-label {
   min-width: 60px;
   font-variant-numeric: tabular-nums;
@@ -154,6 +160,38 @@
 .lightbox-prev { left: 16px; }
 .lightbox-next { right: 16px; }
 
+.lightbox-pan-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: repeat(3, 34px);
+  gap: 4px;
+  pointer-events: none;
+}
+
+.lightbox-pan-controls .lightbox-btn {
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: rgba(18, 20, 28, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.lightbox-pan-controls .lightbox-btn:hover:not(:disabled) {
+  background: rgba(40, 44, 58, 0.9);
+}
+
+.lightbox-pan-up { grid-column: 2; grid-row: 1; }
+.lightbox-pan-left { grid-column: 1; grid-row: 2; }
+.lightbox-pan-right { grid-column: 3; grid-row: 2; }
+.lightbox-pan-down { grid-column: 2; grid-row: 3; }
+
 .lightbox-bottombar {
   display: grid;
   justify-items: center;
@@ -191,6 +229,17 @@
   }
   .lightbox-prev { left: 12px; }
   .lightbox-next { right: 12px; }
+  .lightbox-pan-controls {
+    right: 12px;
+    bottom: 58px;
+    grid-template-columns: repeat(3, 32px);
+    grid-template-rows: repeat(3, 32px);
+  }
+  .lightbox-pan-controls .lightbox-btn {
+    min-width: 32px;
+    width: 32px;
+    height: 32px;
+  }
   .lightbox-bottombar { padding: 10px 14px 14px; }
   .lightbox-caption { font-size: 12.5px; }
   .lightbox-shortcuts { display: none; }
