@@ -30,9 +30,10 @@ const languageDots: Record<string, string> = {
   py: '#2563eb', python: '#2563eb',
 }
 
-function codeText(node: Element | ElementContent): string {
+function hastText(node?: Element | ElementContent): string {
+  if (!node) return ''
   if (node.type === 'text') return node.value
-  return node.type === 'element' ? node.children.map(codeText).join('') : ''
+  return node.type === 'element' ? node.children.map(hastText).join('') : ''
 }
 
 function CodeBlock({ node, children }: { node?: Element; children?: ReactNode }) {
@@ -80,7 +81,7 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
     if (!code) return
     clearTimeout(timer.current)
     try {
-      await navigator.clipboard.writeText(codeText(code))
+      await navigator.clipboard.writeText(hastText(code))
       setCopyState('copied')
       timer.current = setTimeout(() => setCopyState('idle'), 2000)
     } catch {
@@ -115,7 +116,7 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
             type="button"
             className="code-action-btn"
             data-copied={isCopied || undefined}
-            aria-label={`复制 ${label} 代码`}
+            aria-label={isCopied ? `已复制 ${label} 代码` : `复制 ${label} 代码`}
             onClick={copy}
           >
             {isCopied ? <Check size={13.5} aria-hidden="true" /> : <Copy size={13.5} aria-hidden="true" />}
@@ -161,9 +162,17 @@ function ScrollableTable({ children, ...props }: ComponentPropsWithoutRef<'table
     }
   }, [])
 
+  const isOverflowing = overflow.left || overflow.right
+
   return (
     <div className="table-wrap" data-overflow-left={overflow.left} data-overflow-right={overflow.right}>
-      <div className="table-scroll" ref={scrollRef} tabIndex={overflow.left || overflow.right ? 0 : undefined}>
+      <div
+        className="table-scroll"
+        ref={scrollRef}
+        tabIndex={isOverflowing ? 0 : undefined}
+        role={isOverflowing ? 'region' : undefined}
+        aria-label={isOverflowing ? '可横向滚动的数据表格' : undefined}
+      >
         <table {...props}>{children}</table>
       </div>
     </div>
@@ -208,18 +217,40 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
     a: ({ node: _node, href, ...props }) => (
       <a href={href} {...(/^https?:\/\//i.test(href ?? '') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...props} />
     ),
-    h2: ({ node: _node, id, children, ...props }) => (
-      <h2 id={id} {...props}>
-        {children}
-        {id && <a className="heading-anchor" href={`#${id}`} aria-label="定位到此章节">#</a>}
-      </h2>
-    ),
-    h3: ({ node: _node, id, children, ...props }) => (
-      <h3 id={id} {...props}>
-        {children}
-        {id && <a className="heading-anchor" href={`#${id}`} aria-label="定位到此小节">#</a>}
-      </h3>
-    ),
+    h2: ({ node, id, children, ...props }) => {
+      const headingText = hastText(node).replace(/\s+/g, ' ').trim()
+      return (
+        <h2 id={id} {...props}>
+          {children}
+          {id && (
+            <a
+              className="heading-anchor"
+              href={`#${id}`}
+              aria-label={headingText ? `定位到章节：${headingText}` : '定位到此章节'}
+            >
+              <span aria-hidden="true">#</span>
+            </a>
+          )}
+        </h2>
+      )
+    },
+    h3: ({ node, id, children, ...props }) => {
+      const headingText = hastText(node).replace(/\s+/g, ' ').trim()
+      return (
+        <h3 id={id} {...props}>
+          {children}
+          {id && (
+            <a
+              className="heading-anchor"
+              href={`#${id}`}
+              aria-label={headingText ? `定位到小节：${headingText}` : '定位到此小节'}
+            >
+              <span aria-hidden="true">#</span>
+            </a>
+          )}
+        </h3>
+      )
+    },
     table: ({ node: _node, ...props }) => <ScrollableTable {...props} />,
     p: ({ node, children, ...props }) => {
       const imgNode = getStandaloneImage(node)
