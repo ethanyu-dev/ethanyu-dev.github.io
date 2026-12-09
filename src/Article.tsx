@@ -260,7 +260,7 @@ function CopyArticleLink() {
   return (
     <div className="reader-share">
       <Button className="reader-share-button" onClick={copy} pendingAnnouncement="正在复制">
-        {result === 'copied' ? <Check size={15} /> : <Link2 size={15} />}
+        {result === 'copied' ? <Check size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
         <span>{result === 'copied' ? '已复制链接' : '复制链接'}</span>
       </Button>
       <span role="status" className={result === 'failed' ? 'reader-share-error' : 'reader-sr-only'}>
@@ -293,24 +293,34 @@ function TocLinkList({
   sections,
   current,
   onNavigate,
+  label = '目录',
+  asLandmark = true,
 }: {
   sections: TocHeading[]
   current: string
   onNavigate?: () => void
+  label?: string
+  asLandmark?: boolean
 }) {
+  const links = sections.map(({ id, title, depth }) => (
+    <a
+      key={id}
+      href={`#${id}`}
+      data-depth={depth}
+      aria-current={current === id ? 'location' : undefined}
+      onClick={onNavigate}
+    >
+      {title}
+    </a>
+  ))
+
+  if (!asLandmark) {
+    return <div className="reader-toc-links">{links}</div>
+  }
+
   return (
-    <nav className="reader-toc-links" aria-label="目录">
-      {sections.map(({ id, title, depth }) => (
-        <a
-          key={id}
-          href={`#${id}`}
-          data-depth={depth}
-          aria-current={current === id ? 'location' : undefined}
-          onClick={onNavigate}
-        >
-          {title}
-        </a>
-      ))}
+    <nav className="reader-toc-links" aria-label={label}>
+      {links}
     </nav>
   )
 }
@@ -353,18 +363,18 @@ function TableOfContents({ sections }: { sections: TocHeading[] }) {
     <aside className="reader-sidebar" ref={sidebarRef}>
       <div className="reader-desktop-toc">
         <h2 className="reader-toc-label">目录</h2>
-        <TocLinkList sections={sections} current={current} />
+        <TocLinkList sections={sections} current={current} label="目录" />
       </div>
       {mobileOpen === null ? (
         <details className="reader-mobile-toc" ref={staticDetails}>
           <summary className="reader-toc-trigger">{triggerLabel}</summary>
-          <TocLinkList sections={sections} current={current} />
+          <TocLinkList sections={sections} current={current} label="移动端目录" />
         </details>
       ) : (
         <Collapsible className="reader-mobile-toc" open={mobileOpen} onOpenChange={setMobileOpen}>
           <CollapsibleTrigger className="reader-toc-trigger">{triggerLabel}</CollapsibleTrigger>
-          <CollapsiblePanel keepMounted>
-            <TocLinkList sections={sections} current={current} onNavigate={() => setMobileOpen(false)} />
+          <CollapsiblePanel>
+            <TocLinkList sections={sections} current={current} label="移动端目录" onNavigate={() => setMobileOpen(false)} />
           </CollapsiblePanel>
         </Collapsible>
       )}
@@ -396,7 +406,7 @@ function TocDrawer({ sections, onClose }: { sections: TocHeading[]; onClose: () 
           </button>
         </div>
         <div className="toc-drawer-body">
-          <TocLinkList sections={sections} current={current} onNavigate={onClose} />
+          <TocLinkList sections={sections} current={current} asLandmark={false} onNavigate={onClose} />
         </div>
       </div>
     </div>,
@@ -407,6 +417,15 @@ function TocDrawer({ sections, onClose }: { sections: TocHeading[]; onClose: () 
 function FloatingReaderControls({ sections }: { sections: TocHeading[] }) {
   const visible = useShowFloatingControls()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const fabRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (visible) return
+    const active = document.activeElement
+    if (active instanceof HTMLElement && fabRef.current?.contains(active)) {
+      active.blur()
+    }
+  }, [visible])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -428,7 +447,13 @@ function FloatingReaderControls({ sections }: { sections: TocHeading[] }) {
 
   return (
     <>
-      <div className="reader-fab" data-visible={visible}>
+      <div
+        ref={fabRef}
+        className="reader-fab"
+        data-visible={visible}
+        inert={!visible}
+        aria-hidden={!visible}
+      >
         {sections.length > 0 && (
           <button
             type="button"
@@ -472,7 +497,7 @@ export default function Article({ entry }: { entry: Entry }) {
     <ArticleScrollProvider sections={sections}>
       <ReadingProgress />
       <article className="shell reader" id="article-top">
-        <a className="reader-back" href={href(indexPath)}><ArrowLeft size={15} />返回{indexLabel}</a>
+        <a className="reader-back" href={href(indexPath)}><ArrowLeft size={15} aria-hidden="true" />返回{indexLabel}</a>
         <header className="reader-heading">
           <p className="reader-category">{entry.category || indexLabel}</p>
           <h1>{entry.title}</h1>
@@ -500,13 +525,13 @@ export default function Article({ entry }: { entry: Entry }) {
               <section className="reader-related">
                 <h2>相关阅读</h2>
                 {related.map((item) => (
-                  <a key={item.slug} href={href(entryUrl(item))}>{item.title}<ArrowRight size={18} /></a>
+                  <a key={item.slug} href={href(entryUrl(item))}>{item.title}<ArrowRight size={18} aria-hidden="true" /></a>
                 ))}
               </section>
             )}
             <nav className="reader-end" aria-label="阅读导航">
-              <a href={href('/archive/')}><ArrowLeft size={15} />浏览归档</a>
-              <a href="#article-top">回到顶部<ArrowUp size={15} /></a>
+              <a href={href('/archive/')}><ArrowLeft size={15} aria-hidden="true" />浏览归档</a>
+              <a href="#article-top">回到顶部<ArrowUp size={15} aria-hidden="true" /></a>
             </nav>
           </div>
         </div>

@@ -147,6 +147,12 @@ function zoomInIcon() {
   ]);
 }
 
+function hastText(node) {
+  if (!node) return "";
+  if (node.type === "text") return node.value;
+  return node.type === "element" ? (node.children || []).map(hastText).join("") : "";
+}
+
 function getStandaloneImage(node) {
   if (!node?.children?.length) return null;
   const meaningful = node.children.filter(
@@ -303,18 +309,27 @@ function transformNode(node, ctx) {
   }
 
   if (node.tagName === "h2" || node.tagName === "h3") {
+    const headingText = hastText(node).replace(/\s+/g, " ").trim();
     const children = (node.children || []).map((child) => transformNode(child, ctx));
     const id = props.id ? String(props.id) : "";
     if (id) {
+      const ariaLabel =
+        node.tagName === "h2"
+          ? headingText
+            ? `定位到章节：${headingText}`
+            : "定位到此章节"
+          : headingText
+            ? `定位到小节：${headingText}`
+            : "定位到此小节";
       children.push(
         el(
           "a",
           {
             className: "heading-anchor",
             href: `#${id}`,
-            "aria-label": node.tagName === "h2" ? "定位到此章节" : "定位到此小节",
+            "aria-label": ariaLabel,
           },
-          [text("#")],
+          [el("span", { "aria-hidden": "true" }, [text("#")])],
         ),
       );
     }

@@ -152,11 +152,9 @@
   padding-inline-start: 26px;
   font-size: 12.2px;
   line-height: 1.5;
-  opacity: .88;
 }
 .reader-toc-links a:is(:hover, [aria-current]) {
   color: var(--accent);
-  opacity: 1;
 }
 .reader-toc-links a[aria-current] {
   border-left-color: var(--accent);
@@ -198,12 +196,15 @@
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity .2s ease, transform .2s ease;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
 }
 .reader-fab[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear 0s;
 }
 .reader-fab-btn {
   display: inline-flex;
