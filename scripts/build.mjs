@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, loadEnv } from "vite";
-import { loadEntries } from "./content.mjs";
+import { loadEntries, writeOptimizedImagesToDist } from "./content.mjs";
 import { documentsFor, pageHead, pagesFor, site } from "./site.mjs";
 
 const root = process.cwd();
@@ -10,7 +10,8 @@ const dist = path.join(root, "dist");
 const env = loadEnv("production", root, "SITE_");
 const siteUrl = (env.SITE_URL || site.url).replace(/\/+$/, "");
 const base = new URL(siteUrl).pathname.replace(/\/?$/, "/");
-const pages = pagesFor(loadEntries(root));
+const entries = loadEntries(root);
+const pages = pagesFor(entries);
 
 function collectManifestCss(manifest, entryKey, seen = new Set(), css = new Set()) {
   if (seen.has(entryKey)) return css;
@@ -31,6 +32,7 @@ function findManifestEntryKey(manifest, srcKey, chunkName) {
 }
 
 await build();
+await writeOptimizedImagesToDist(root, dist, entries);
 const manifestDir = path.join(dist, ".vite");
 const manifest = JSON.parse(await fs.readFile(path.join(manifestDir, "manifest.json"), "utf8"));
 const articleEntryKey = findManifestEntryKey(manifest, "src/Article.tsx", "Article");

@@ -8,6 +8,7 @@ export interface TocHeading {
 
 export interface LightboxImage {
   src: string
+  fullSrc?: string
   alt: string
 }
 

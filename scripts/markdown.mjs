@@ -7,6 +7,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 
 const safeProtocol = /^(https?|ircs?|mailto|xmpp)$/i;
+const IMAGE_SIZES = "(max-width: 860px) 100vw, 720px";
 
 const languageNames = {
   js: "JavaScript", javascript: "JavaScript", jsx: "JSX",
@@ -67,6 +68,47 @@ function assetUrl(input, baseUrl) {
   const url = defaultUrlTransform(String(input ?? ""));
   const prefix = baseUrl.replace(/\/$/, "");
   return url.startsWith("/") && !url.startsWith("//") ? `${prefix}${url}` : url;
+}
+
+function formatSrcSet(variants, baseUrl) {
+  return variants.map((variant) => `${assetUrl(variant.src, baseUrl)} ${variant.width}w`).join(", ");
+}
+
+function buildResponsiveImageNode(rawSrc, alt, ctx, extraProps = {}) {
+  const manifest = ctx.imageManifest[rawSrc];
+  const fallbackSrc = manifest ? assetUrl(manifest.src, ctx.baseUrl) : assetUrl(rawSrc, ctx.baseUrl);
+  const imgNode = el("img", {
+    ...extraProps,
+    src: fallbackSrc,
+    alt,
+    ...(manifest ? { width: String(manifest.width), height: String(manifest.height) } : {}),
+    loading: "lazy",
+    decoding: "async",
+  });
+  const hasVariants = Boolean(manifest && (manifest.avif.length > 0 || manifest.webp.length > 0));
+  if (!hasVariants) return imgNode;
+
+  const pictureChildren = [];
+  if (manifest.avif.length > 0) {
+    pictureChildren.push(
+      el("source", {
+        type: "image/avif",
+        srcSet: formatSrcSet(manifest.avif, ctx.baseUrl),
+        sizes: IMAGE_SIZES,
+      }),
+    );
+  }
+  if (manifest.webp.length > 0) {
+    pictureChildren.push(
+      el("source", {
+        type: "image/webp",
+        srcSet: formatSrcSet(manifest.webp, ctx.baseUrl),
+        sizes: IMAGE_SIZES,
+      }),
+    );
+  }
+  pictureChildren.push(imgNode);
+  return el("picture", {}, pictureChildren);
 }
 
 function escapeText(value) {
@@ -244,17 +286,10 @@ function transformNode(node, ctx) {
     if (imgNode) {
       const rawSrc = String(imgNode.properties?.src ?? "");
       const alt = String(imgNode.properties?.alt ?? "");
-      const src = assetUrl(rawSrc, ctx.baseUrl);
-      const dims = ctx.imageDimensions[rawSrc];
+      const manifest = ctx.imageManifest[rawSrc];
+      const src = manifest ? assetUrl(manifest.src, ctx.baseUrl) : assetUrl(rawSrc, ctx.baseUrl);
       const index = ctx.images.findIndex((item) => item.src === src && item.alt === alt);
       const resolvedIndex = index >= 0 ? index : ctx.images.findIndex((item) => item.src === src);
-      const imgProps = {
-        src,
-        alt,
-        ...(dims ? { width: String(dims.width), height: String(dims.height) } : {}),
-        loading: "lazy",
-        decoding: "async",
-      };
       const triggerProps = {
         type: "button",
         className: "prose-figure-trigger",
@@ -263,7 +298,7 @@ function transformNode(node, ctx) {
       };
       const figureChildren = [
         el("button", triggerProps, [
-          el("img", imgProps),
+          buildResponsiveImageNode(rawSrc, alt, ctx),
           el("span", { className: "prose-figure-hint", "aria-hidden": "true" }, [
             zoomInIcon(),
             el("span", {}, [text("查看大图")]),
@@ -279,17 +314,8 @@ function transformNode(node, ctx) {
 
   if (node.tagName === "img") {
     const rawSrc = String(props.src ?? "");
-    const src = assetUrl(rawSrc, ctx.baseUrl);
     const alt = String(props.alt ?? "");
-    const dims = ctx.imageDimensions[rawSrc];
-    return el("img", {
-      ...props,
-      src,
-      alt,
-      ...(dims ? { width: String(dims.width), height: String(dims.height) } : {}),
-      loading: "lazy",
-      decoding: "async",
-    });
+    return buildResponsiveImageNode(rawSrc, alt, ctx, props);
   }
 
   if (node.tagName === "a") {
@@ -420,7 +446,7 @@ function serializeHast(node) {
   return `<${node.tagName}${attrs}>${inner}</${node.tagName}>`;
 }
 
-export function compileMarkdown(markdown, { baseUrl = "/", imageDimensions = {} } = {}) {
+export function compileMarkdown(markdown, { baseUrl = "/", imageManifest = {} } = {}) {
   const toc = [];
   const images = [];
 
@@ -442,7 +468,11 @@ export function compileMarkdown(markdown, { baseUrl = "/", imageDimensions = {} 
         node.data ??= {};
         node.data.hProperties = { ...node.data.hProperties, id };
       } else if (node.type === "image" && typeof node.url === "string" && node.url.trim()) {
-        images.push({ src: assetUrl(node.url, baseUrl), alt: node.alt ?? "" });
+        const rawSrc = node.url.trim();
+        const manifest = imageManifest[rawSrc];
+        const src = manifest ? assetUrl(manifest.src, baseUrl) : assetUrl(rawSrc, baseUrl);
+        const fullSrc = manifest ? assetUrl(manifest.fullSrc, baseUrl) : src;
+        images.push({ src, fullSrc, alt: node.alt ?? "" });
       }
     });
   };
@@ -455,7 +485,7 @@ export function compileMarkdown(markdown, { baseUrl = "/", imageDimensions = {} 
     .use(rehypeHighlight, { plainText: ["text", "txt"] });
 
   const hast = processor.runSync(processor.parse(markdown));
-  const transformed = transformNode(hast, { baseUrl, imageDimensions, images });
+  const transformed = transformNode(hast, { baseUrl, imageManifest, images });
   const html = serializeHast(transformed);
 
   return { html, toc, images };

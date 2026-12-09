@@ -17,6 +17,7 @@ import './image-viewer.css'
 
 export interface LightboxImage {
   src: string
+  fullSrc?: string
   alt: string
 }
 
@@ -356,7 +357,7 @@ export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex, tri
 
               <img
                 ref={imageRef}
-                src={current.src}
+                src={current.fullSrc ?? current.src}
                 alt={current.alt}
                 className={`lightbox-image${scale > 1 ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`}
                 style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }}
