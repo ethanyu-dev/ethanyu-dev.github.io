@@ -5,6 +5,17 @@ import matter from "gray-matter";
 const kinds = ["posts", "notes"];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const rejectFrontmatterEngine = (name) => () => {
+  throw new Error(`不支持的 frontmatter 引擎 "${name}"，仅支持 YAML。`);
+};
+const matterOptions = {
+  engines: {
+    js: rejectFrontmatterEngine("js"),
+    javascript: rejectFrontmatterEngine("javascript"),
+    coffee: rejectFrontmatterEngine("coffee"),
+    json: rejectFrontmatterEngine("json"),
+  },
+};
 
 function readImageSize(filePath) {
   const buf = fs.readFileSync(filePath);
@@ -76,7 +87,7 @@ function collectImageDimensions(root) {
 function readEntry(root, kind, name, previewDrafts) {
   const file = path.join(root, "content", kind, name);
   const slug = path.basename(name, ".md");
-  const { content: body, data } = matter(fs.readFileSync(file, "utf8"));
+  const { content: body, data } = matter(fs.readFileSync(file, "utf8"), matterOptions);
   if (data.draft !== undefined && typeof data.draft !== "boolean") {
     throw new Error(`${file} 中的 draft 必须是布尔值。`);
   }
