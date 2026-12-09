@@ -23,11 +23,20 @@ function collectManifestCss(manifest, entryKey, seen = new Set(), css = new Set(
   return css;
 }
 
+function findManifestEntryKey(manifest, srcKey, chunkName) {
+  if (manifest[srcKey]) return srcKey;
+  const matched = Object.entries(manifest).find(
+    ([, chunk]) => chunk?.src === srcKey || (chunk?.isDynamicEntry && chunk?.name === chunkName),
+  );
+  return matched ? matched[0] : null;
+}
+
 await build();
 await writeOptimizedImagesToDist(root, dist, entries);
 const manifestDir = path.join(dist, ".vite");
 const manifest = JSON.parse(await fs.readFile(path.join(manifestDir, "manifest.json"), "utf8"));
-const articleCssFiles = [...collectManifestCss(manifest, "src/Article.tsx")];
+const articleEntryKey = findManifestEntryKey(manifest, "src/Article.tsx", "Article");
+const articleCssFiles = articleEntryKey ? [...collectManifestCss(manifest, articleEntryKey)] : [];
 if (articleCssFiles.length === 0) {
   throw new Error("Vite manifest 中未找到 src/Article.tsx 对应的拆分 CSS 资源。");
 }

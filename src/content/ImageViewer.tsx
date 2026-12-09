@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '@ui-sdk/react/dialog'
 import {
   ArrowDown,
   ArrowLeft,
@@ -26,6 +26,7 @@ interface ImageLightboxProps {
   activeIndex: number | null
   onClose: () => void
   onChangeIndex: (index: number) => void
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
 const MIN_SCALE = 1
@@ -36,13 +37,17 @@ function clampScale(value: number) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(value * 100) / 100))
 }
 
-export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex }: ImageLightboxProps) {
+export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex, triggerRef }: ImageLightboxProps) {
   const [scale, setScale] = useState(1)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const imageRef = useRef<HTMLImageElement>(null)
+  const setStageRef = useCallback((node: HTMLDivElement | null) => {
+    stageRef.current = node
+    setStageEl(node)
+  }, [])
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map())
   const dragOrigin = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null)
   const pinchStart = useRef<{ distance: number; scale: number } | null>(null)
@@ -52,6 +57,12 @@ export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex }: I
   const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < images.length
   const current = isOpen ? images[activeIndex] : null
   const hasMultiple = images.length > 1
+
+  const getFinalFocus = useCallback(() => triggerRef?.current ?? null, [triggerRef])
+
+  const handleOpenChange = useCallback((open: boolean) => {
+    if (!open) onClose()
+  }, [onClose])
 
   const resetTransform = useCallback(() => {
     scaleRef.current = 1
@@ -119,17 +130,8 @@ export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex }: I
 
   useEffect(() => {
     if (!isOpen) return
-    const prevOverflow = document.documentElement.style.overflow
-    document.documentElement.style.overflow = 'hidden'
-    dialogRef.current?.focus({ preventScroll: true })
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-        return
-      }
-
       if (event.altKey && !event.ctrlKey && !event.metaKey) {
         if (event.key === 'ArrowLeft' && hasMultiple) {
           event.preventDefault()
@@ -188,25 +190,21 @@ export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex }: I
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('resize', handleResize)
     return () => {
-      document.documentElement.style.overflow = prevOverflow
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('resize', handleResize)
     }
-  }, [isOpen, hasMultiple, onClose, goPrev, goNext, applyScale, resetTransform, panBy, clampOffset])
+  }, [isOpen, hasMultiple, goPrev, goNext, applyScale, resetTransform, panBy, clampOffset])
 
   useEffect(() => {
-    const stage = stageRef.current
-    if (!isOpen || !stage) return
+    if (!isOpen || !stageEl) return
     function handleWheel(event: WheelEvent) {
       event.preventDefault()
       const factor = event.deltaY < 0 ? 0.25 : -0.25
       applyScale(scaleRef.current + factor)
     }
-    stage.addEventListener('wheel', handleWheel, { passive: false })
-    return () => stage.removeEventListener('wheel', handleWheel)
-  }, [isOpen, applyScale])
-
-  if (!isOpen || !current || typeof document === 'undefined') return null
+    stageEl.addEventListener('wheel', handleWheel, { passive: false })
+    return () => stageEl.removeEventListener('wheel', handleWheel)
+  }, [isOpen, stageEl, applyScale])
 
   function handlePointerDown(event: React.PointerEvent<HTMLImageElement>) {
     if (event.button !== 0 && event.pointerType === 'mouse') return
@@ -277,161 +275,163 @@ export function ImageLightbox({ images, activeIndex, onClose, onChangeIndex }: I
 
   const zoomPercent = `${Math.round(scale * 100)}%`
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      className="lightbox-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={current.alt ? `图片查看器：${current.alt}` : '图片查看器'}
-      tabIndex={-1}
-    >
-      <div className="lightbox-topbar">
-        <div className="lightbox-counter">
-          {hasMultiple ? `${activeIndex + 1} / ${images.length}` : '图片查看'}
-        </div>
-        <div className="lightbox-actions">
-          <button
-            type="button"
-            className="lightbox-btn"
-            onClick={() => applyScale(scale - 0.5)}
-            disabled={scale <= MIN_SCALE}
-            aria-label="缩小"
-            title="缩小 (Alt + -)"
-          >
-            <ZoomOut size={17} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="lightbox-btn lightbox-zoom-label"
-            onClick={resetTransform}
-            disabled={scale === 1 && offset.x === 0 && offset.y === 0}
-            aria-label={`${zoomPercent}，重置缩放`}
-            title="重置视图 (Alt + 0)"
-          >
-            <span>{zoomPercent}</span>
-            {scale > 1 && <RotateCcw size={13} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="lightbox-btn"
-            onClick={() => applyScale(scale + 0.5)}
-            disabled={scale >= MAX_SCALE}
-            aria-label="放大"
-            title="放大 (Alt + +)"
-          >
-            <ZoomIn size={17} aria-hidden="true" />
-          </button>
-          <a
-            className="lightbox-btn"
-            href={current.src}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="在新标签页打开原图"
-            title="新标签页打开原图"
-          >
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
-          <button
-            type="button"
-            className="lightbox-btn lightbox-close"
-            onClick={onClose}
-            aria-label="关闭图片查看器"
-            title="关闭 (ESC)"
-          >
-            <X size={19} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange} modal={true}>
+      <DialogBackdrop className="lightbox-backdrop" />
+      <DialogContent
+        className="lightbox-overlay"
+        initialFocus="content"
+        finalFocus={getFinalFocus}
+        aria-label={current?.alt ? `图片查看器：${current.alt}` : '图片查看器'}
+      >
+        {current && (
+          <>
+            <div className="lightbox-topbar">
+              <div className="lightbox-counter">
+                {hasMultiple && activeIndex !== null ? `${activeIndex + 1} / ${images.length}` : '图片查看'}
+              </div>
+              <div className="lightbox-actions">
+                <button
+                  type="button"
+                  className="lightbox-btn"
+                  onClick={() => applyScale(scale - 0.5)}
+                  disabled={scale <= MIN_SCALE}
+                  aria-label="缩小"
+                  title="缩小 (Alt + -)"
+                >
+                  <ZoomOut size={17} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="lightbox-btn lightbox-zoom-label"
+                  onClick={resetTransform}
+                  disabled={scale === 1 && offset.x === 0 && offset.y === 0}
+                  aria-label={`${zoomPercent}，重置缩放`}
+                  title="重置视图 (Alt + 0)"
+                >
+                  <span>{zoomPercent}</span>
+                  {scale > 1 && <RotateCcw size={13} aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  className="lightbox-btn"
+                  onClick={() => applyScale(scale + 0.5)}
+                  disabled={scale >= MAX_SCALE}
+                  aria-label="放大"
+                  title="放大 (Alt + +)"
+                >
+                  <ZoomIn size={17} aria-hidden="true" />
+                </button>
+                <a
+                  className="lightbox-btn"
+                  href={current.src}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="在新标签页打开原图"
+                  title="新标签页打开原图"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                </a>
+                <DialogClose
+                  className="lightbox-btn lightbox-close"
+                  aria-label="关闭图片查看器"
+                  title="关闭 (ESC)"
+                >
+                  <X size={19} aria-hidden="true" />
+                </DialogClose>
+              </div>
+            </div>
 
-      <div ref={stageRef} className="lightbox-stage" onClick={handleStageClick}>
-        {hasMultiple && (
-          <button
-            type="button"
-            className="lightbox-nav lightbox-prev"
-            onClick={goPrev}
-            aria-label="上一张图片"
-            title={scale > 1 ? '上一张 (Alt + ←)' : '上一张 (←)'}
-          >
-            <ChevronLeft size={22} aria-hidden="true" />
-          </button>
+            <div ref={setStageRef} className="lightbox-stage" onClick={handleStageClick}>
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="lightbox-nav lightbox-prev"
+                  onClick={goPrev}
+                  aria-label="上一张图片"
+                  title={scale > 1 ? '上一张 (Alt + ←)' : '上一张 (←)'}
+                >
+                  <ChevronLeft size={22} aria-hidden="true" />
+                </button>
+              )}
+
+              <img
+                ref={imageRef}
+                src={current.fullSrc ?? current.src}
+                alt={current.alt}
+                className={`lightbox-image${scale > 1 ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`}
+                style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }}
+                draggable={false}
+                onDoubleClick={handleDoubleClick}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+              />
+
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="lightbox-nav lightbox-next"
+                  onClick={goNext}
+                  aria-label="下一张图片"
+                  title={scale > 1 ? '下一张 (Alt + →)' : '下一张 (→)'}
+                >
+                  <ChevronRight size={22} aria-hidden="true" />
+                </button>
+              )}
+
+              {scale > 1 && (
+                <div className="lightbox-pan-controls" role="group" aria-label="平移图片">
+                  <button
+                    type="button"
+                    className="lightbox-btn lightbox-pan-up"
+                    onClick={() => panBy(0, PAN_STEP)}
+                    aria-label="向上平移"
+                    title="向上平移 (↑)"
+                  >
+                    <ArrowUp size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="lightbox-btn lightbox-pan-left"
+                    onClick={() => panBy(PAN_STEP, 0)}
+                    aria-label="向左平移"
+                    title="向左平移 (←)"
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="lightbox-btn lightbox-pan-right"
+                    onClick={() => panBy(-PAN_STEP, 0)}
+                    aria-label="向右平移"
+                    title="向右平移 (→)"
+                  >
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="lightbox-btn lightbox-pan-down"
+                    onClick={() => panBy(0, -PAN_STEP)}
+                    aria-label="向下平移"
+                    title="向下平移 (↓)"
+                  >
+                    <ArrowDown size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="lightbox-bottombar">
+              {current.alt && <p className="lightbox-caption">{current.alt}</p>}
+              <p className="lightbox-shortcuts" aria-hidden="true">
+                滚轮/双击或 Alt + +/-/0 缩放 · 放大后方向键/按钮/拖拽平移{hasMultiple ? ' · ← / →（放大时 Alt + ← / →）切换' : ''} · ESC 关闭
+              </p>
+            </div>
+          </>
         )}
-
-        <img
-          ref={imageRef}
-          src={current.fullSrc ?? current.src}
-          alt={current.alt}
-          className={`lightbox-image${scale > 1 ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`}
-          style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }}
-          draggable={false}
-          onDoubleClick={handleDoubleClick}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-        />
-
-        {hasMultiple && (
-          <button
-            type="button"
-            className="lightbox-nav lightbox-next"
-            onClick={goNext}
-            aria-label="下一张图片"
-            title={scale > 1 ? '下一张 (Alt + →)' : '下一张 (→)'}
-          >
-            <ChevronRight size={22} aria-hidden="true" />
-          </button>
-        )}
-
-        {scale > 1 && (
-          <div className="lightbox-pan-controls" role="group" aria-label="平移图片">
-            <button
-              type="button"
-              className="lightbox-btn lightbox-pan-up"
-              onClick={() => panBy(0, PAN_STEP)}
-              aria-label="向上平移"
-              title="向上平移 (↑)"
-            >
-              <ArrowUp size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="lightbox-btn lightbox-pan-left"
-              onClick={() => panBy(PAN_STEP, 0)}
-              aria-label="向左平移"
-              title="向左平移 (←)"
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="lightbox-btn lightbox-pan-right"
-              onClick={() => panBy(-PAN_STEP, 0)}
-              aria-label="向右平移"
-              title="向右平移 (→)"
-            >
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="lightbox-btn lightbox-pan-down"
-              onClick={() => panBy(0, -PAN_STEP)}
-              aria-label="向下平移"
-              title="向下平移 (↓)"
-            >
-              <ArrowDown size={16} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="lightbox-bottombar">
-        {current.alt && <p className="lightbox-caption">{current.alt}</p>}
-        <p className="lightbox-shortcuts" aria-hidden="true">
-          滚轮/双击或 Alt + +/-/0 缩放 · 放大后方向键/按钮/拖拽平移{hasMultiple ? ' · ← / →（放大时 Alt + ← / →）切换' : ''} · ESC 关闭
-        </p>
-      </div>
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   )
 }

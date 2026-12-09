@@ -196,12 +196,15 @@
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity .2s ease, transform .2s ease;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
 }
 .reader-fab[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear 0s;
 }
 .reader-fab-btn {
   display: inline-flex;
@@ -225,6 +228,7 @@
 .reader-fab-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
 }
 .reader-fab-top { padding: 0; }
 .reader-fab-toc { display: none; }
@@ -238,20 +242,25 @@
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
   background: rgba(12, 14, 20, 0.56);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
 .toc-drawer-panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 91;
   width: min(560px, 100%);
+  height: auto;
   max-height: 76vh;
   max-height: 76svh;
+  margin: 0 auto;
+  padding: 0;
+  gap: 0;
   display: flex;
   flex-direction: column;
   background: var(--paper);
+  border: 0;
   border-top: 1px solid var(--line);
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
@@ -266,6 +275,11 @@
 }
 .toc-drawer-head .reader-toc-label {
   margin: 0;
+  padding: 0;
+}
+.toc-drawer-head .icon-button {
+  width: 34px;
+  height: 34px;
   padding: 0;
 }
 .toc-drawer-body {
