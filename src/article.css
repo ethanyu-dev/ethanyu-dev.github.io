@@ -152,11 +152,9 @@
   padding-inline-start: 26px;
   font-size: 12.2px;
   line-height: 1.5;
-  opacity: .88;
 }
 .reader-toc-links a:is(:hover, [aria-current]) {
   color: var(--accent);
-  opacity: 1;
 }
 .reader-toc-links a[aria-current] {
   border-left-color: var(--accent);

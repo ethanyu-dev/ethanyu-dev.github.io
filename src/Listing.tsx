@@ -1,5 +1,4 @@
 import { Button } from '@ui-sdk/react/button'
-import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@ui-sdk/react/navigation-menu'
 import { Archive as ArchiveIcon, ArrowRight, Clock3, Home as HomeIcon, NotebookPen } from 'lucide-react'
 import { entries, posts, notes, tags, entryUrl, type Entry } from './content'
 import { href, tagPath } from './paths'
@@ -33,17 +32,17 @@ function Masthead({ title, subtitle }: { title: string; subtitle: string }) {
 }
 
 function Topics({ active }: { active?: string }) {
-  return <NavigationMenu aria-label="切换话题">
-    <NavigationMenuList className="topics">
+  return <nav aria-label="切换话题">
+    <ul className="topics">
       {tags.map(({ name, count }) => (
-        <NavigationMenuItem key={name} value={name}>
-          <NavigationMenuLink className="topic-link" current={active === name} href={href(tagPath(name))}>
+        <li key={name}>
+          <a className="topic-link" aria-current={active === name ? 'page' : undefined} href={href(tagPath(name))}>
             {name}<span className="topic-count">{count}</span>
-          </NavigationMenuLink>
-        </NavigationMenuItem>
+          </a>
+        </li>
       ))}
-    </NavigationMenuList>
-  </NavigationMenu>
+    </ul>
+  </nav>
 }
 
 function LeadEntry({ entry }: { entry: Entry }) {

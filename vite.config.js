@@ -3,6 +3,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { blogContent, loadEntries } from "./scripts/content.mjs";
+import { pruneUiSdkCss } from "./scripts/prune-ui-sdk-css.mjs";
 import { documentsFor, pageHead, pagesFor, site } from "./scripts/site.mjs";
 
 export default defineConfig(({ command, mode, isPreview }) => {
@@ -15,10 +16,13 @@ export default defineConfig(({ command, mode, isPreview }) => {
   return {
     base,
     appType: isPreview ? "mpa" : "spa",
-    // 预渲染的文章在 JavaScript 加载前即可按阅读页样式排版。
-    build: { cssCodeSplit: false },
+    build: {
+      cssCodeSplit: true,
+      manifest: true,
+    },
     plugins: [
       react(),
+      pruneUiSdkCss(root),
       blogContent(root, previewDrafts, { optimize: command === "build" }),
       {
         name: "blog-site-documents",

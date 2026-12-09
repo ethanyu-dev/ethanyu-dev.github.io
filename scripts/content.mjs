@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { compileMarkdown } from "./markdown.mjs";
 
 const kinds = ["posts", "notes"];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -19,6 +20,18 @@ const CACHE_VERSION = "v1";
 const AVIF_OPTIONS = { quality: 65, effort: 4 };
 const WEBP_OPTIONS = { quality: 82, effort: 4 };
 const FULL_WEBP_OPTIONS = { quality: 88, effort: 4 };
+
+const rejectFrontmatterEngine = (name) => () => {
+  throw new Error(`不支持的 frontmatter 引擎 "${name}"，仅支持 YAML。`);
+};
+const matterOptions = {
+  engines: {
+    js: rejectFrontmatterEngine("js"),
+    javascript: rejectFrontmatterEngine("javascript"),
+    coffee: rejectFrontmatterEngine("coffee"),
+    json: rejectFrontmatterEngine("json"),
+  },
+};
 
 function readImageSize(filePath) {
   const buf = fs.readFileSync(filePath);
@@ -287,7 +300,7 @@ export async function writeOptimizedImagesToDist(root, dist, entries) {
 function readEntry(root, kind, name, previewDrafts) {
   const file = path.join(root, "content", kind, name);
   const slug = path.basename(name, ".md");
-  const { content: body, data } = matter(fs.readFileSync(file, "utf8"));
+  const { content: body, data } = matter(fs.readFileSync(file, "utf8"), matterOptions);
   if (data.draft !== undefined && typeof data.draft !== "boolean") {
     throw new Error(`${file} 中的 draft 必须是布尔值。`);
   }
@@ -325,40 +338,107 @@ export function blogContent(root, previewDrafts, { optimize = false } = {}) {
   const id = "virtual:blog-content";
   const virtualId = "\0" + id;
   const bodyPrefix = "virtual:blog-body/";
+  const metaPrefix = "virtual:blog-meta/";
   const directory = path.join(root, "content");
+  let baseUrl = "/";
+  let imageManifestPromise = null;
+  const compiledCache = new Map();
+
+  function getImageManifest() {
+    if (!imageManifestPromise) {
+      imageManifestPromise = buildImageManifest(root, loadEntries(root, previewDrafts), optimize)
+        .then(({ manifest }) => manifest);
+    }
+    return imageManifestPromise;
+  }
+
+  async function compileEntry(entry) {
+    const key = `${entry.kind}/${entry.slug}`;
+    let compiled = compiledCache.get(key);
+    if (!compiled) {
+      const imageManifest = await getImageManifest();
+      compiled = compileMarkdown(entry.body, {
+        baseUrl,
+        imageManifest,
+      });
+      compiledCache.set(key, compiled);
+    }
+    return compiled;
+  }
+
+  function stripBody(entry) {
+    const { body: _body, ...meta } = entry;
+    return meta;
+  }
+
   return {
     name: "blog-markdown-content",
+    configResolved(config) {
+      baseUrl = config.base || "/";
+    },
     resolveId(source) {
-      return source === id || source.startsWith(bodyPrefix) ? "\0" + source : null;
+      return source === id || source.startsWith(bodyPrefix) || source.startsWith(metaPrefix)
+        ? "\0" + source
+        : null;
     },
     async load(source, options) {
+      if (source.startsWith("\0" + metaPrefix)) {
+        const [kind, slug] = source.slice(metaPrefix.length + 1).split("/");
+        if (!kinds.includes(kind) || !slugPattern.test(slug)) return;
+        const entry = readEntry(root, kind, slug + ".md", previewDrafts);
+        if (!entry) return;
+        const { toc, images } = await compileEntry(entry);
+        return `export default ${JSON.stringify({ toc, images })};`;
+      }
       if (source.startsWith("\0" + bodyPrefix)) {
         const [kind, slug] = source.slice(bodyPrefix.length + 1).split("/");
         if (!kinds.includes(kind) || !slugPattern.test(slug)) return;
         const entry = readEntry(root, kind, slug + ".md", previewDrafts);
         if (!entry) return;
-        return `export default ${JSON.stringify(entry.body)};`;
+        const compiled = await compileEntry(entry);
+        return `export default ${JSON.stringify(compiled)};`;
       }
       if (source !== virtualId) return;
       const entries = loadEntries(root, previewDrafts);
-      const { manifest: imageManifest } = await buildImageManifest(root, entries, optimize);
       if (options?.ssr) {
-        return `export const entries = ${JSON.stringify(entries)};
-          export const imageManifest = ${JSON.stringify(imageManifest)};
-          export async function loadBody(kind, slug) {
-            return entries.find(entry => entry.kind === kind && entry.slug === slug)?.body || "";
+        const compiledEntries = await Promise.all(
+          entries.map(async (entry) => ({
+            ...stripBody(entry),
+            ...(await compileEntry(entry)),
+          })),
+        );
+        return `export const entries = ${JSON.stringify(compiledEntries)};
+          export async function loadArticleMeta(kind, slug) {
+            const match = entries.find(entry => entry.kind === kind && entry.slug === slug);
+            return match ? { toc: match.toc, images: match.images } : { toc: [], images: [] };
+          }
+          export async function loadArticle(kind, slug) {
+            const match = entries.find(entry => entry.kind === kind && entry.slug === slug);
+            return match ? { html: match.html, toc: match.toc, images: match.images } : { html: "", toc: [], images: [] };
           }`;
       }
-      const summaries = entries.map(entry => ({ ...entry, body: "" }));
-      const loaders = entries.map(({ kind, slug }) => {
+      const summaries = entries.map((entry) => ({
+        ...stripBody(entry),
+        html: "",
+        toc: [],
+        images: [],
+      }));
+      const metaLoaders = entries.map(({ kind, slug }) => {
+        const key = kind + "/" + slug;
+        return `${JSON.stringify(key)}: () => import(${JSON.stringify(metaPrefix + key)}).then(module => module.default)`;
+      });
+      const bodyLoaders = entries.map(({ kind, slug }) => {
         const key = kind + "/" + slug;
         return `${JSON.stringify(key)}: () => import(${JSON.stringify(bodyPrefix + key)}).then(module => module.default)`;
       });
       return `export const entries = ${JSON.stringify(summaries)};
-        export const imageManifest = ${JSON.stringify(imageManifest)};
-        const loaders = { ${loaders.join(",\n")} };
-        export async function loadBody(kind, slug) {
-          return loaders[kind + "/" + slug]?.() ?? "";
+        const metaLoaders = { ${metaLoaders.join(",\n")} };
+        const bodyLoaders = { ${bodyLoaders.join(",\n")} };
+        export async function loadArticleMeta(kind, slug) {
+          return metaLoaders[kind + "/" + slug]?.() ?? { toc: [], images: [] };
+        }
+        export async function loadArticle(kind, slug) {
+          return bodyLoaders[kind + "/" + slug]?.() ?? { html: "", toc: [], images: [] };
         }`;
     },
     configureServer(server) {
@@ -367,7 +447,9 @@ export function blogContent(root, previewDrafts, { optimize = false } = {}) {
         if (!["add", "change", "unlink"].includes(event) ||
             !file.startsWith(directory + path.sep) || !file.endsWith(".md")) return;
         const key = path.relative(directory, file).split(path.sep).join("/").slice(0, -3);
-        for (const moduleId of [virtualId, "\0" + bodyPrefix + key]) {
+        compiledCache.delete(key);
+        imageManifestPromise = null;
+        for (const moduleId of [virtualId, "\0" + metaPrefix + key, "\0" + bodyPrefix + key]) {
           const module = server.moduleGraph.getModuleById(moduleId);
           if (module) server.moduleGraph.invalidateModule(module);
         }
