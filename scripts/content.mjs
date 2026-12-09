@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import { compileMarkdown } from "./markdown.mjs";
 
 const kinds = ["posts", "notes"];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -125,40 +126,103 @@ export function blogContent(root, previewDrafts) {
   const id = "virtual:blog-content";
   const virtualId = "\0" + id;
   const bodyPrefix = "virtual:blog-body/";
+  const metaPrefix = "virtual:blog-meta/";
   const directory = path.join(root, "content");
+  let baseUrl = "/";
+  let imageDimensions = null;
+  const compiledCache = new Map();
+
+  function getImageDimensions() {
+    if (!imageDimensions) {
+      imageDimensions = collectImageDimensions(root);
+    }
+    return imageDimensions;
+  }
+
+  function compileEntry(entry) {
+    const key = `${entry.kind}/${entry.slug}`;
+    let compiled = compiledCache.get(key);
+    if (!compiled) {
+      compiled = compileMarkdown(entry.body, {
+        baseUrl,
+        imageDimensions: getImageDimensions(),
+      });
+      compiledCache.set(key, compiled);
+    }
+    return compiled;
+  }
+
+  function stripBody(entry) {
+    const { body: _body, ...meta } = entry;
+    return meta;
+  }
+
   return {
     name: "blog-markdown-content",
+    configResolved(config) {
+      baseUrl = config.base || "/";
+    },
     resolveId(source) {
-      return source === id || source.startsWith(bodyPrefix) ? "\0" + source : null;
+      return source === id || source.startsWith(bodyPrefix) || source.startsWith(metaPrefix)
+        ? "\0" + source
+        : null;
     },
     load(source, options) {
+      if (source.startsWith("\0" + metaPrefix)) {
+        const [kind, slug] = source.slice(metaPrefix.length + 1).split("/");
+        if (!kinds.includes(kind) || !slugPattern.test(slug)) return;
+        const entry = readEntry(root, kind, slug + ".md", previewDrafts);
+        if (!entry) return;
+        const { toc, images } = compileEntry(entry);
+        return `export default ${JSON.stringify({ toc, images })};`;
+      }
       if (source.startsWith("\0" + bodyPrefix)) {
         const [kind, slug] = source.slice(bodyPrefix.length + 1).split("/");
         if (!kinds.includes(kind) || !slugPattern.test(slug)) return;
         const entry = readEntry(root, kind, slug + ".md", previewDrafts);
         if (!entry) return;
-        return `export default ${JSON.stringify(entry.body)};`;
+        const compiled = compileEntry(entry);
+        return `export default ${JSON.stringify(compiled)};`;
       }
       if (source !== virtualId) return;
       const entries = loadEntries(root, previewDrafts);
-      const imageDimensions = collectImageDimensions(root);
       if (options?.ssr) {
-        return `export const entries = ${JSON.stringify(entries)};
-          export const imageDimensions = ${JSON.stringify(imageDimensions)};
-          export async function loadBody(kind, slug) {
-            return entries.find(entry => entry.kind === kind && entry.slug === slug)?.body || "";
+        const compiledEntries = entries.map((entry) => ({
+          ...stripBody(entry),
+          ...compileEntry(entry),
+        }));
+        return `export const entries = ${JSON.stringify(compiledEntries)};
+          export async function loadArticleMeta(kind, slug) {
+            const match = entries.find(entry => entry.kind === kind && entry.slug === slug);
+            return match ? { toc: match.toc, images: match.images } : { toc: [], images: [] };
+          }
+          export async function loadArticle(kind, slug) {
+            const match = entries.find(entry => entry.kind === kind && entry.slug === slug);
+            return match ? { html: match.html, toc: match.toc, images: match.images } : { html: "", toc: [], images: [] };
           }`;
       }
-      const summaries = entries.map(entry => ({ ...entry, body: "" }));
-      const loaders = entries.map(({ kind, slug }) => {
+      const summaries = entries.map((entry) => ({
+        ...stripBody(entry),
+        html: "",
+        toc: [],
+        images: [],
+      }));
+      const metaLoaders = entries.map(({ kind, slug }) => {
+        const key = kind + "/" + slug;
+        return `${JSON.stringify(key)}: () => import(${JSON.stringify(metaPrefix + key)}).then(module => module.default)`;
+      });
+      const bodyLoaders = entries.map(({ kind, slug }) => {
         const key = kind + "/" + slug;
         return `${JSON.stringify(key)}: () => import(${JSON.stringify(bodyPrefix + key)}).then(module => module.default)`;
       });
       return `export const entries = ${JSON.stringify(summaries)};
-        export const imageDimensions = ${JSON.stringify(imageDimensions)};
-        const loaders = { ${loaders.join(",\n")} };
-        export async function loadBody(kind, slug) {
-          return loaders[kind + "/" + slug]?.() ?? "";
+        const metaLoaders = { ${metaLoaders.join(",\n")} };
+        const bodyLoaders = { ${bodyLoaders.join(",\n")} };
+        export async function loadArticleMeta(kind, slug) {
+          return metaLoaders[kind + "/" + slug]?.() ?? { toc: [], images: [] };
+        }
+        export async function loadArticle(kind, slug) {
+          return bodyLoaders[kind + "/" + slug]?.() ?? { html: "", toc: [], images: [] };
         }`;
     },
     configureServer(server) {
@@ -167,7 +231,9 @@ export function blogContent(root, previewDrafts) {
         if (!["add", "change", "unlink"].includes(event) ||
             !file.startsWith(directory + path.sep) || !file.endsWith(".md")) return;
         const key = path.relative(directory, file).split(path.sep).join("/").slice(0, -3);
-        for (const moduleId of [virtualId, "\0" + bodyPrefix + key]) {
+        compiledCache.delete(key);
+        imageDimensions = null;
+        for (const moduleId of [virtualId, "\0" + metaPrefix + key, "\0" + bodyPrefix + key]) {
           const module = server.moduleGraph.getModuleById(moduleId);
           if (module) server.moduleGraph.invalidateModule(module);
         }
