@@ -198,12 +198,15 @@
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity .2s ease, transform .2s ease;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
 }
 .reader-fab[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear 0s;
 }
 .reader-fab-btn {
   display: inline-flex;
