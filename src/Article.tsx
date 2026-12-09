@@ -8,9 +8,16 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { Button } from '@ui-sdk/react/button'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui-sdk/react/dialog'
 import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Link2, List, X } from 'lucide-react'
 import { entries, entryUrl, type Entry } from './content'
 import { Markdown, type TocHeading } from './content/Markdown'
@@ -382,36 +389,9 @@ function TableOfContents({ sections }: { sections: TocHeading[] }) {
   )
 }
 
-function TocDrawer({ sections, onClose }: { sections: TocHeading[]; onClose: () => void }) {
+function TocDrawerLinks({ sections, onNavigate }: { sections: TocHeading[]; onNavigate: () => void }) {
   const current = useActiveHeading()
-
-  return createPortal(
-    <div
-      className="toc-drawer-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="目录"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
-    >
-      <div className="toc-drawer-panel">
-        <div className="toc-drawer-head">
-          <span className="reader-toc-label"><List size={16} aria-hidden="true" />目录</span>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="关闭目录"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="toc-drawer-body">
-          <TocLinkList sections={sections} current={current} asLandmark={false} onNavigate={onClose} />
-        </div>
-      </div>
-    </div>,
-    document.body,
-  )
+  return <TocLinkList sections={sections} current={current} asLandmark={false} onNavigate={onNavigate} />
 }
 
 function FloatingReaderControls({ sections }: { sections: TocHeading[] }) {
@@ -427,60 +407,57 @@ function FloatingReaderControls({ sections }: { sections: TocHeading[] }) {
     }
   }, [visible])
 
-  useEffect(() => {
-    if (!drawerOpen) return
-    const prevOverflow = document.documentElement.style.overflow
-    document.documentElement.style.overflow = 'hidden'
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDrawerOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.documentElement.style.overflow = prevOverflow
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [drawerOpen])
-
   function scrollToTop() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
-    <>
-      <div
-        ref={fabRef}
-        className="reader-fab"
-        data-visible={visible}
-        inert={!visible}
-        aria-hidden={!visible}
-      >
-        {sections.length > 0 && (
-          <button
-            type="button"
+    <div
+      ref={fabRef}
+      className="reader-fab"
+      data-visible={visible}
+      inert={!visible}
+      aria-hidden={!visible}
+    >
+      {sections.length > 0 && (
+        <Dialog open={drawerOpen} onOpenChange={setDrawerOpen} modal={true}>
+          <DialogTrigger
             className="reader-fab-btn reader-fab-toc"
-            onClick={() => setDrawerOpen(true)}
             aria-label="打开目录"
             title="目录"
           >
             <List size={16} aria-hidden="true" />
             <span>目录</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className="reader-fab-btn reader-fab-top"
-          onClick={scrollToTop}
-          aria-label="回到顶部"
-          title="回到顶部"
-        >
-          <ArrowUp size={16} aria-hidden="true" />
-        </button>
-      </div>
-
-      {drawerOpen && typeof document !== 'undefined' && (
-        <TocDrawer sections={sections} onClose={() => setDrawerOpen(false)} />
+          </DialogTrigger>
+          <DialogBackdrop className="toc-drawer-backdrop" />
+          <DialogContent className="toc-drawer-panel">
+            <div className="toc-drawer-head">
+              <DialogTitle className="reader-toc-label">
+                <List size={16} aria-hidden="true" />
+                目录
+              </DialogTitle>
+              <DialogClose className="icon-button" aria-label="关闭目录">
+                <X size={18} aria-hidden="true" />
+              </DialogClose>
+            </div>
+            <div className="toc-drawer-body">
+              {drawerOpen && (
+                <TocDrawerLinks sections={sections} onNavigate={() => setDrawerOpen(false)} />
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
-    </>
+      <button
+        type="button"
+        className="reader-fab-btn reader-fab-top"
+        onClick={scrollToTop}
+        aria-label="回到顶部"
+        title="回到顶部"
+      >
+        <ArrowUp size={16} aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 
