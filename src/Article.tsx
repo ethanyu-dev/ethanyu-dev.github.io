@@ -13,7 +13,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Link2, List, X } from 'lucide-react'
 import { entries, entryUrl, type Entry } from './content'
-import { getTableOfContents, Markdown, type TocHeading } from './content/Markdown'
+import { Markdown, type TocHeading } from './content/Markdown'
 import { href, tagPath } from './paths'
 import './article.css'
 
@@ -460,7 +460,7 @@ function FloatingReaderControls({ sections }: { sections: TocHeading[] }) {
 }
 
 export default function Article({ entry }: { entry: Entry }) {
-  const sections = useMemo(() => getTableOfContents(entry.body), [entry.body])
+  const sections = entry.toc
   const indexPath = entry.kind === 'posts' ? '/#writing' : '/notes/'
   const indexLabel = entry.kind === 'posts' ? '文章' : '短笔记'
   const related = useMemo(
@@ -490,7 +490,7 @@ export default function Article({ entry }: { entry: Entry }) {
           <TableOfContents sections={sections} />
           <div className="reader-content">
             {entry.demo && <p className="reader-demo">这是一篇用于展示排版与写作结构的示例内容。</p>}
-            <Markdown body={entry.body} />
+            <Markdown html={entry.html} images={entry.images} />
             {entry.tags.length > 0 && (
               <nav className="reader-tags chips" aria-label="本文标签">
                 {entry.tags.map((tag) => <a href={href(tagPath(tag))} key={tag}>#{tag}</a>)}

@@ -1,6 +1,26 @@
 export type EntryKind = 'posts' | 'notes'
 
-export interface Entry {
+export interface TocHeading {
+  id: string
+  title: string
+  depth: 2 | 3
+}
+
+export interface LightboxImage {
+  src: string
+  alt: string
+}
+
+export interface ArticleMeta {
+  toc: TocHeading[]
+  images: LightboxImage[]
+}
+
+export interface CompiledArticle extends ArticleMeta {
+  html: string
+}
+
+export interface Entry extends CompiledArticle {
   kind: EntryKind
   slug: string
   title: string
@@ -11,5 +31,4 @@ export interface Entry {
   featured: boolean
   demo: boolean
   minutes: number
-  body: string
 }
