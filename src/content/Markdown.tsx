@@ -198,9 +198,6 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
 
   const closeLightbox = useCallback(() => {
     setLightboxIndex(null)
-    requestAnimationFrame(() => {
-      lastTrigger.current?.focus({ preventScroll: true })
-    })
   }, [])
 
   const components = useMemo<Components>(() => ({
@@ -293,6 +290,7 @@ export const Markdown = memo(function Markdown({ body }: { body: string }) {
         activeIndex={lightboxIndex}
         onClose={closeLightbox}
         onChangeIndex={setLightboxIndex}
+        triggerRef={lastTrigger}
       />
     </div>
   )
