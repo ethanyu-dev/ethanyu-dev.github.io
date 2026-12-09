@@ -15,10 +15,11 @@ function EntryChips({ entry }: { entry: Entry }) {
   return <div className="chips">{entry.tags.map(tag => <a key={tag} href={href(tagPath(tag))}>#{tag}</a>)}</div>
 }
 
-function EntryRows({ items }: { items: Entry[] }) {
+function EntryRows({ items, headingLevel = 2 }: { items: Entry[]; headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   return <div className="entry-list">{items.map(entry => <article className="entry-row" key={entryUrl(entry)}>
     <div className="row-entry-info"><span className="category">{entry.category}</span><DateLine entry={entry} /></div>
-    <h2><a href={href(entryUrl(entry))}>{entry.title}</a></h2>
+    <Heading><a href={href(entryUrl(entry))}>{entry.title}</a></Heading>
     <p>{entry.description}</p>
     <EntryChips entry={entry} />
   </article>)}</div>
@@ -45,7 +46,8 @@ function Topics({ active }: { active?: string }) {
   </nav>
 }
 
-function LeadEntry({ entry }: { entry: Entry }) {
+function LeadEntry({ entry, headingLevel = 2 }: { entry: Entry; headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   const article = href(entryUrl(entry))
   return <article className="lead-entry">
     <div className="lead-copy">
@@ -53,7 +55,7 @@ function LeadEntry({ entry }: { entry: Entry }) {
         <span className="category">{entry.category}</span>
         <DateLine entry={entry} />
       </div>
-      <h2><a href={article}>{entry.title}</a></h2>
+      <Heading><a href={article}>{entry.title}</a></Heading>
       <p>{entry.description}</p>
       <div className="lead-footer">
         <EntryChips entry={entry} />
@@ -70,8 +72,8 @@ export function Home() {
     <Masthead title="排障、架构与性能实验" subtitle="记录真实线上故障拆解、Agent 与前端基础设施演进，以及可复现的运行时基准实验。" />
     <section id="writing" aria-labelledby="latest-title">
       <div className="section-head"><h2 id="latest-title">最新文章</h2><span>{posts.length} 篇</span></div>
-      {posts[0] ? <LeadEntry entry={posts[0]} /> : <p className="empty-note">还没有发布文章。</p>}
-      {posts.length > 1 && <EntryRows items={posts.slice(1)} />}
+      {posts[0] ? <LeadEntry entry={posts[0]} headingLevel={3} /> : <p className="empty-note">还没有发布文章。</p>}
+      {posts.length > 1 && <EntryRows items={posts.slice(1)} headingLevel={3} />}
     </section>
     {tags.length > 0 && <section className="topic-index" aria-labelledby="topic-title">
       <div className="section-head"><h2 id="topic-title">话题索引</h2><span>{tags.length} 个话题</span></div>
@@ -84,7 +86,7 @@ export function Notes() {
   return <div className="shell interior">
     <Masthead title="短笔记" subtitle="阅读片段、随手发现，以及还在生长的想法。" />
     {notes.length ? <EntryRows items={notes} /> : <div className="empty-state">
-      <NotebookPen size={34} strokeWidth={1.4} /><h2>还没有发布短笔记</h2><a className="text-link" href={href('/#writing')}>浏览文章</a>
+      <NotebookPen size={34} strokeWidth={1.4} aria-hidden="true" /><h2>还没有发布短笔记</h2><a className="text-link" href={href('/#writing')}>浏览文章</a>
     </div>}
   </div>
 }
@@ -96,7 +98,7 @@ export function ArchivePage() {
     <Masthead title="归档" subtitle={`${scope}，按发布时间排列（共 ${entries.length} 篇）。`} />
     {years.length === 0 && <p className="empty-note">还没有发布记录。</p>}
     {years.map(year => <section className="archive-group" key={year}>
-      <h2>{year}<ArchiveIcon size={20} strokeWidth={1.4} /></h2>
+      <h2>{year}<ArchiveIcon size={20} strokeWidth={1.4} aria-hidden="true" /></h2>
       <div>{entries.filter(entry => entry.date.startsWith(year)).map(entry =>
         <a className="archive-item" key={entryUrl(entry)} href={href(entryUrl(entry))}>
           <time dateTime={entry.date}>{entry.date.slice(5).replace('-', ' / ')}</time>
