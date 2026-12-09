@@ -207,6 +207,7 @@ function TableOfContents({ sections, current }: { sections: TocHeading[]; curren
 function FloatingReaderControls({ sections, current }: { sections: TocHeading[]; current: string }) {
   const [visible, setVisible] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const fabRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let frame = 0
@@ -224,6 +225,14 @@ function FloatingReaderControls({ sections, current }: { sections: TocHeading[];
       window.removeEventListener('scroll', schedule)
     }
   }, [])
+
+  useEffect(() => {
+    if (visible) return
+    const active = document.activeElement
+    if (active instanceof HTMLElement && fabRef.current?.contains(active)) {
+      active.blur()
+    }
+  }, [visible])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -245,7 +254,13 @@ function FloatingReaderControls({ sections, current }: { sections: TocHeading[];
 
   return (
     <>
-      <div className="reader-fab" data-visible={visible}>
+      <div
+        ref={fabRef}
+        className="reader-fab"
+        data-visible={visible}
+        inert={!visible}
+        aria-hidden={!visible}
+      >
         {sections.length > 0 && (
           <button
             type="button"
